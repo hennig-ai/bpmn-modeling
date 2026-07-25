@@ -512,7 +512,8 @@ A complete minimal process instance would include:
 - At least one start and one end event
 - At least one activity (task)
 - Sequence flows connecting the events and activities
-- At least one pool containing the process elements
-- A collaboration, as soon as the model uses pools — every pool is a participant of one
+- Optionally a pool, if the process is to appear as a participant — a pool always implies a collaboration
+
+A model with a single process and no pool is complete without a collaboration: the `collaboration`, `pool` and `message_flow` tables simply stay empty. Note that lanes are not available in that case, since `lane.pool_id` is mandatory.
 
 This documentation provides a comprehensive overview of the BPMN database schema with all information required to understand the structure, relationships, and constraints necessary to create valid BPMN process instances.

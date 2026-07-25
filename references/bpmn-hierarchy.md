@@ -4,6 +4,8 @@
 
 All tables in this hierarchy reference `bpmn_element.bpmn_element_id` (directly or indirectly).
 
+Containers below the model — `bpmn_process` and `collaboration` — are deliberately absent from this list. They are not `bpmn_element` and therefore carry no `element_type`.
+
 | parent | child | valid as element_type? |
 |--------|-------|------------------------|
 | bpmn_element | activity | NO (always use subtype) |
