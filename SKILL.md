@@ -94,37 +94,38 @@ Tables must be output in the following canonical order. Tables without data rows
 
 1. `bpmn_model`
 2. `bpmn_process`
-3. `bpmn_element`
-4. `message_definition`
-5. `signal_definition`
-6. `error_definition`
-7. `process_element`
-8. `activity`
-9. `task`
-10. `service_task`
-11. `user_task`
-12. `script_task`
-13. `business_rule_task`
-14. `subprocess`
-15. `call_activity`
-16. `event`
-17. `message_event_definition`
-18. `timer_event_definition`
-19. `error_event_definition`
-20. `signal_event_definition`
-21. `sequence_flow`
-22. `gateway`
-23. `message_flow`
-24. `association`
-25. `pool`
-26. `lane`
-27. `lane_element`
-28. `data_object`
-29. `data_store`
-30. `text_annotation`
-31. `data_input`
-32. `data_output`
-33. `data_association`
+3. `collaboration`
+4. `bpmn_element`
+5. `message_definition`
+6. `signal_definition`
+7. `error_definition`
+8. `process_element`
+9. `activity`
+10. `task`
+11. `service_task`
+12. `user_task`
+13. `script_task`
+14. `business_rule_task`
+15. `subprocess`
+16. `call_activity`
+17. `event`
+18. `message_event_definition`
+19. `timer_event_definition`
+20. `error_event_definition`
+21. `signal_event_definition`
+22. `sequence_flow`
+23. `gateway`
+24. `message_flow`
+25. `association`
+26. `pool`
+27. `lane`
+28. `lane_element`
+29. `data_object`
+30. `data_store`
+31. `text_annotation`
+32. `data_input`
+33. `data_output`
+34. `data_association`
 
 ### 3. Table Generation — CRITICAL
 - **NEVER output empty tables**
@@ -208,12 +209,24 @@ There are no separate tables for `exclusive_gateway`, `parallel_gateway`, etc. T
 ❌ WRONG: element_type='parallel_gateway' for an AND Gateway
 ✅ CORRECT: element_type='gateway' (specialization via gateway.gateway_type='parallel')
 
+**Boundary Events:**
+❌ WRONG: `event.event_type='boundary'` with an empty `attached_to_bpmn_element_id`
+✅ CORRECT: `attached_to_bpmn_element_id` names the activity the event sits on
+
+❌ WRONG: a sequence flow leading INTO the boundary event
+✅ CORRECT: the boundary event has outgoing flows only — the attachment takes the place of the incoming flow
+
+**Pools and Message Flows:**
+❌ WRONG: a `process_element` row for a pool or a message flow
+✅ CORRECT: `collaboration_id` on the pool / message flow, no `process_element` row
+
 ### 7. Data Integrity
 - Observe all constraints defined in the schema
 - Use only values from defined value domains (see `references/bpmn-schema.md`)
 - Ensure inheritance relationships are consistent
 - Every executable process (`is_executable=true`) must have at least one start event and one end event
-- All flow objects must be connected via sequence flows — no isolated elements ("islands"). Exception: Start events (outgoing only) and end events (incoming only)
+- All flow objects must be connected via sequence flows — no isolated elements ("islands"). Exceptions: start events (outgoing only), end events (incoming only), and boundary events (outgoing only — their incoming connection is the attachment to an activity, not a sequence flow)
+- Containment is split by element type: pools and message flows get **no** row in `process_element` — they belong to a collaboration via `collaboration_id`. Every other element gets exactly one `process_element` row
 
 ---
 
