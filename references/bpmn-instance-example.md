@@ -9,6 +9,7 @@
 | bpmn_process_id | bpmn_model_id | name | is_executable | documentation |
 |-----------------|---------------|------|---------------|---------------|
 | 001 | 20251026_1730_56_001 | Simple Invoice Process | true | Main process for invoice handling |
+| 002 | 20251026_1730_56_001 | Supplier Process | true | Supplier side of the invoice collaboration |
 
 ## bpmn_element
 | bpmn_element_id | name | documentation | element_type |
@@ -50,6 +51,13 @@
 | 035 | Note Association | Links annotation to gateway | association |
 | 036 | Status Update | Message flow for status | message_flow |
 | 037 | Timeout Timer | Timer for process timeout | event |
+| 038 | Supplier | External supplier participant | pool |
+| 039 | Supplier Start | Supplier starts sending the invoice | event |
+| 040 | Send Invoice | Supplier transmits the invoice | service_task |
+| 041 | Supplier End | Supplier side completed | event |
+| 042 | Supplier Start to Send | Flow from supplier start to send task | sequence_flow |
+| 043 | Send to Supplier End | Flow from send task to supplier end | sequence_flow |
+| 044 | Invoice Received | Message flow delivering the invoice | message_flow |
 
 ## message_definition
 | message_definition_id | name | item_id |
@@ -102,6 +110,13 @@
 | 035 | 001 | 035 |
 | 036 | 001 | 036 |
 | 037 | 001 | 037 |
+| 038 | 002 | 038 |
+| 039 | 002 | 039 |
+| 040 | 002 | 040 |
+| 041 | 002 | 041 |
+| 042 | 002 | 042 |
+| 043 | 002 | 043 |
+| 044 | 002 | 044 |
 
 ## activity
 | activity_id | bpmn_element_id | activity_type | is_multi_instance | loop_type | is_ad_hoc | is_compensation | start_quantity | completion_quantity |
@@ -112,6 +127,7 @@
 | 004 | 007 | task | false | none | false | false | 1 | 1 |
 | 005 | 008 | task | false | none | false | false | 1 | 1 |
 | 006 | 009 | call_activity | false | none | false | false | 1 | 1 |
+| 007 | 040 | task | false | none | false | false | 1 | 1 |
 
 ## task
 | task_id | activity_id | task_type | implementation |
@@ -120,11 +136,13 @@
 | 002 | 003 | service | webservice |
 | 003 | 004 | script | ##unspecified |
 | 004 | 005 | business_rule | ##unspecified |
+| 005 | 007 | service | webservice |
 
 ## service_task
 | service_task_id | task_id | operation_id | implementation_id |
 |-----------------|---------|--------------|-------------------|
 | 001 | 002 | operation_1 | com.example.InvoiceService |
+| 002 | 005 | operation_2 | com.example.SupplierService |
 
 ## user_task
 | user_task_id | task_id | implementation | assignment_expression |
@@ -159,6 +177,8 @@
 | 003 | 011 | end | none | ##!empty!## |
 | 004 | 012 | end | error | ##!empty!## |
 | 005 | 037 | boundary | timer | true |
+| 006 | 039 | start | none | ##!empty!## |
+| 007 | 041 | end | none | ##!empty!## |
 
 ## message_event_definition
 | message_event_definition_id | event_id | message_definition_id | operation_id |
@@ -190,6 +210,8 @@
 | 010 | 022 | 009 | 010 | false | ##!empty!## |
 | 011 | 023 | 010 | 011 | false | ##!empty!## |
 | 012 | 024 | 004 | 012 | false | ${validationFailed} |
+| 013 | 042 | 039 | 040 | false | ##!empty!## |
+| 014 | 043 | 040 | 041 | false | ##!empty!## |
 
 ## gateway
 | gateway_id | bpmn_element_id | gateway_type | gateway_direction | sequence_flow_id |
@@ -200,7 +222,8 @@
 ## message_flow
 | message_flow_id | bpmn_element_id | source_bpmn_element_id | target_bpmn_element_id | message_definition_id |
 |-----------------|-----------------|------------------------|------------------------|-----------------------|
-| 001 | 036 | 003 | 025 | 002 |
+| 001 | 036 | 003 | 038 | 002 |
+| 002 | 044 | 040 | 002 | 001 |
 
 ## association
 | association_id | bpmn_element_id | source_bpmn_element_id | target_bpmn_element_id | association_direction |
@@ -211,6 +234,7 @@
 | pool_id | bpmn_element_id | bpmn_process_id | is_closed |
 |---------|-----------------|-----------------|-----------|
 | 001 | 025 | 001 | false |
+| 002 | 038 | 002 | false |
 
 ## lane
 | lane_id | bpmn_element_id | pool_id |
