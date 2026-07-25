@@ -42,6 +42,7 @@ Validation Levels:
         author-specific rule customizations.
 """
 
+import logging
 import sys
 import re
 from pathlib import Path
@@ -89,7 +90,7 @@ def get_version() -> str:
 def main() -> None:
     """Main function - initializes navigator and outputs statistics."""
     #proc_frame_start("validate_bpmn", get_version(), "config.ini")
-    proc_frame_start("validate_bpmn", get_version(), error_only=True)
+    proc_frame_start("validate_bpmn", get_version(), level=logging.ERROR)
 
     try:
         if len(sys.argv) < 2:
