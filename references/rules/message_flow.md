@@ -20,7 +20,7 @@ Element zu — auch ein Gateway oder ein Data Object.
 
 | rule_id | level | element_type | subtype | where_clause | assertion | description | message_template | spec_reference | spec_verified | personal |
 |---------|-------|-------------|---------|-------------|-----------|-------------|-----------------|----------------|---------------|----------|
-| MFL-001 | spec_v2 | message_flow | | | ASSERT POOL_OF(source) != POOL_OF(target) | Quelle und Ziel eines Message Flows muessen zu verschiedenen Pools gehoeren. Ein Element gehoert zu einem Pool, wenn es selbst der Pool ist, einer Lane des Pools zugeordnet ist oder zu dem Prozess gehoert, den der Pool referenziert. | Message flow {element_id} does not cross a pool boundary | Schema v4.0, Validation Rule 6 | no | |
+| MFL-001 | spec_v2 | message_flow | | | ASSERT POOL_OF(source) != POOL_OF(target) | Quelle und Ziel eines Message Flows muessen zu verschiedenen Pools gehoeren. Ein Element gehoert zu einem Pool, wenn es selbst der Pool ist, einer Lane des Pools zugeordnet ist oder zu dem Prozess gehoert, den der Pool referenziert. | Message flow {element_id} does not cross a pool boundary | Schema v4.1, Validation Rule 6 | no | |
 | MFL-002 | spec_v2 | message_flow | | | ASSERT TYPE_OF(source) IN (pool, event, service_task, user_task, script_task, business_rule_task, subprocess, call_activity) | Quelle eines Message Flows darf nur ein Pool, ein Event oder eine Aktivitaet sein. | Message flow {element_id} has a source of a type that cannot send messages | BPMN 2.0.2 | no | |
 | MFL-003 | spec_v2 | message_flow | | | ASSERT TYPE_OF(target) IN (pool, event, service_task, user_task, script_task, business_rule_task, subprocess, call_activity) | Ziel eines Message Flows darf nur ein Pool, ein Event oder eine Aktivitaet sein. | Message flow {element_id} has a target of a type that cannot receive messages | BPMN 2.0.2 | no | |
 | MFL-010 | best_practice | message_flow | | | ASSERT message_definition_id != null AND message_definition_id != "" | Ein Message Flow sollte benennen, welchen Nachrichtentyp er transportiert. | Message flow {element_id} carries no message definition | BPMN 2.0.2 | no | |
@@ -40,7 +40,7 @@ in BPMN abschliessend aufgezaehlt. Eine Negativliste wuerde bei jedem neuen Elem
 Schema stillschweigend zu weit werden.
 
 **Was hier nicht geprueft werden kann:** BPMN kennt Send- und Receive-Tasks mit
-festgelegter Kommunikationsrichtung. Das Schema v4.0 hat dafuer keine eigenen
+festgelegter Kommunikationsrichtung. Das Schema v4.1 hat dafuer keine eigenen
 Blatt-Tabellen — `task_type` 'send' und 'receive' fuehren zu keinem gueltigen
 `element_type`. Regeln der Art "ein Receive Task muss Ziel eines Message Flows sein"
 haben damit kein Subjekt und fehlen in dieser Datei.

@@ -3,13 +3,14 @@
 ## Schema Overview
 
 **Name**: BPMN Process Model Database Schema  
-**Version**: 4.0  
+**Version**: 4.1  
 **Purpose**: Store and manage Business Process Model and Notation (BPMN) process definitions, including flow objects, connecting objects, swimlanes, and artifacts.
 
 ## Domain Model Semantics
 
 - A **model** is the top-level container that represents a complete BPMN model (exactly one per instance)
 - A **process** is a container for BPMN elements that represents a complete business process (a model can contain multiple processes)
+- A **collaboration** is a container for the interaction between participants (a model can contain multiple collaborations). Its **pools** are the participants, its **message flows** the connections between them. Pools and message flows belong to a collaboration, never to a process.
 - **Flow objects** (activities, events, gateways) are the main building blocks of a process
 - **Connecting objects** (sequence flows, message flows, associations) link flow objects together
 - **Swimlanes** (pools, lanes) represent organizational responsibilities
@@ -43,6 +44,19 @@
 | name | VARCHAR(255) | Name of the process | NOT NULL | |
 | is_executable | BOOLEAN | Indicates whether the process is executable | | |
 | documentation | TEXT | Textual documentation of the process | | |
+
+### Table: collaboration
+
+**Description**: Represents a BPMN collaboration that belongs to a model and describes the interaction between participants. A model can contain several independent collaborations; each one is rendered as its own diagram.
+
+| Column | Data Type | Description | Constraints | References |
+|--------|-----------|-------------|------------|------------|
+| collaboration_id | INTEGER | Unique identifier for the collaboration | PK, AUTO_INCREMENT | |
+| bpmn_model_id | VARCHAR(50) | Reference to the model | FK, NOT NULL | bpmn_model.bpmn_model_id |
+| name | VARCHAR(255) | Name of the collaboration | NOT NULL | |
+| documentation | TEXT | Textual documentation of the collaboration | | |
+
+**NOTE**: A collaboration is a container directly below the model, just like a process. It is therefore **not** a `bpmn_element` and does not appear in the value domain of `element_type`.
 
 ### Table: bpmn_element
 
@@ -92,7 +106,7 @@
 
 ### Table: process_element
 
-**Description**: Junction table defining the membership of elements to processes.
+**Description**: Junction table defining the membership of elements to processes. Elements of type `pool` and `message_flow` have **no** row here — they belong to a collaboration and carry a `collaboration_id` instead. Lanes do have a row, because a lane set is contained in a process.
 
 | Column | Data Type | Description | Constraints | References |
 |--------|-----------|-------------|------------|------------|
@@ -211,6 +225,7 @@
 | event_type | VARCHAR(50) | Type of event | NOT NULL | |
 | event_definition_type | VARCHAR(50) | Type of event definition | | |
 | is_interrupting | BOOLEAN | Indicates whether the event is interrupting | | |
+| attached_to_bpmn_element_id | INTEGER | Reference to the activity a boundary event is attached to | FK | bpmn_element.bpmn_element_id |
 
 **Value Domain for event_type**: ["start", "end", "intermediate_catch", "intermediate_throw", "boundary"]
 **Value Domain for event_definition_type**: ["message", "timer", "error", "signal", "none", "conditional", "escalation", "compensation", "link", "terminate"]
@@ -294,6 +309,7 @@
 |--------|-----------|-------------|------------|------------|
 | message_flow_id | INTEGER | Unique identifier | PK, AUTO_INCREMENT | |
 | bpmn_element_id | INTEGER | Reference to the base element | FK, UNIQUE | bpmn_element.bpmn_element_id |
+| collaboration_id | INTEGER | Reference to the collaboration this message flow belongs to | FK, NOT NULL | collaboration.collaboration_id |
 | source_bpmn_element_id | INTEGER | Reference to the sending element | FK, NOT NULL | bpmn_element.bpmn_element_id |
 | target_bpmn_element_id | INTEGER | Reference to the receiving element | FK, NOT NULL | bpmn_element.bpmn_element_id |
 | message_definition_id | INTEGER | Reference to a message definition | FK | message_definition.message_definition_id |
@@ -320,6 +336,7 @@
 |--------|-----------|-------------|------------|------------|
 | pool_id | INTEGER | Unique identifier | PK, AUTO_INCREMENT | |
 | bpmn_element_id | INTEGER | Reference to the base element | FK, UNIQUE | bpmn_element.bpmn_element_id |
+| collaboration_id | INTEGER | Reference to the collaboration this pool participates in | FK, NOT NULL | collaboration.collaboration_id |
 | bpmn_process_id | INTEGER | Reference to the contained process | FK | bpmn_process.bpmn_process_id |
 | is_closed | BOOLEAN | Indicates whether the pool is closed | | |
 
@@ -415,7 +432,12 @@
 ### Process to Elements
 - **Type**: many-to-many
 - **Junction Table**: process_element
-- **Description**: Defines which elements belong to which processes
+- **Description**: Defines which elements belong to which processes. Pools and message flows are excluded — they belong to a collaboration
+
+### Collaboration to Participants
+- **Type**: one-to-many
+- **Example**: collaboration → pool(s), collaboration → message flow(s)
+- **Description**: A pool and a message flow each belong to exactly one collaboration. Two pools in different collaborations may reference the same process — the same process acting in two participant roles
 
 ### Element Specialization
 - **Type**: one-to-one (inheritance)
@@ -462,6 +484,26 @@
      - Contained within the pool (either directly or through lanes)
    - This rule ensures that message flows only represent communication between different pools (participants)
 7. All IDs are now numeric integers with AUTO_INCREMENT
+8. A boundary event must be attached to an activity. For any row in `event`:
+   - If `event_type = 'boundary'`, then `attached_to_bpmn_element_id` is required
+   - If `event_type ≠ 'boundary'`, then `attached_to_bpmn_element_id` must be empty
+   
+   **Implementation Notes**:
+   - The referenced element must be an activity — its `element_type` is one of `service_task`, `user_task`, `script_task`, `business_rule_task`, `subprocess`, `call_activity`
+   - The boundary event and the activity it is attached to must belong to the same process
+   - An activity can carry several boundary events; a boundary event is attached to exactly one activity
+9. Every element belongs to exactly one container:
+   - An element with `element_type` `pool` or `message_flow` belongs to a collaboration, named by its `collaboration_id`, and has **no** row in `process_element`
+   - Every other element belongs to a process and has exactly one row in `process_element`
+   
+   **Implementation Notes**:
+   - No element has both a `collaboration_id` and a `process_element` row, and none has neither
+   - A pool's `bpmn_process_id` is not a containment link but a reference: it names the process the participant carries out. A pool without it is a black-box participant
+10. A message flow must stay inside its collaboration. Let `source_pool` and `target_pool` be defined as in rule 6. Both must be participants of the collaboration named in `message_flow.collaboration_id`.
+    
+    **Implementation Notes**:
+    - This complements rule 6: rule 6 requires the two pools to be *different*, rule 10 requires them to be in the *same* collaboration
+    - A message flow between participants of two different collaborations is invalid — such an interaction is one collaboration, not two
 
 ## Sample Process Instance
 
@@ -471,5 +513,6 @@ A complete minimal process instance would include:
 - At least one activity (task)
 - Sequence flows connecting the events and activities
 - At least one pool containing the process elements
+- A collaboration, as soon as the model uses pools — every pool is a participant of one
 
 This documentation provides a comprehensive overview of the BPMN database schema with all information required to understand the structure, relationships, and constraints necessary to create valid BPMN process instances.

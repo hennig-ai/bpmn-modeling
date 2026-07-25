@@ -11,6 +11,11 @@
 | 001 | 20251026_1730_56_001 | Simple Invoice Process | true | Main process for invoice handling |
 | 002 | 20251026_1730_56_001 | Supplier Process | true | Supplier side of the invoice collaboration |
 
+## collaboration
+| collaboration_id | bpmn_model_id | name | documentation |
+|------------------|---------------|------|---------------|
+| 001 | 20251026_1730_56_001 | Invoice Collaboration | Interaction between the invoice department and the supplier |
+
 ## bpmn_element
 | bpmn_element_id | name | documentation | element_type |
 |-----------------|------|---------------|--------------|
@@ -58,6 +63,8 @@
 | 042 | Supplier Start to Send | Flow from supplier start to send task | sequence_flow |
 | 043 | Send to Supplier End | Flow from send task to supplier end | sequence_flow |
 | 044 | Invoice Received | Message flow delivering the invoice | message_flow |
+| 045 | Timeout End | Review timed out, invoice processing aborted | event |
+| 046 | Timeout to End | Flow from timeout timer to timeout end | sequence_flow |
 
 ## message_definition
 | message_definition_id | name | item_id |
@@ -97,26 +104,24 @@
 | 022 | 001 | 022 |
 | 023 | 001 | 023 |
 | 024 | 001 | 024 |
-| 025 | 001 | 025 |
-| 026 | 001 | 026 |
-| 027 | 001 | 027 |
-| 028 | 001 | 028 |
-| 029 | 001 | 029 |
-| 030 | 001 | 030 |
-| 031 | 001 | 031 |
-| 032 | 001 | 032 |
-| 033 | 001 | 033 |
-| 034 | 001 | 034 |
-| 035 | 001 | 035 |
-| 036 | 001 | 036 |
-| 037 | 001 | 037 |
-| 038 | 002 | 038 |
-| 039 | 002 | 039 |
-| 040 | 002 | 040 |
-| 041 | 002 | 041 |
-| 042 | 002 | 042 |
-| 043 | 002 | 043 |
-| 044 | 002 | 044 |
+| 025 | 001 | 026 |
+| 026 | 001 | 027 |
+| 027 | 001 | 028 |
+| 028 | 001 | 029 |
+| 029 | 001 | 030 |
+| 030 | 001 | 031 |
+| 031 | 001 | 032 |
+| 032 | 001 | 033 |
+| 033 | 001 | 034 |
+| 034 | 001 | 035 |
+| 035 | 001 | 037 |
+| 036 | 002 | 039 |
+| 037 | 002 | 040 |
+| 038 | 002 | 041 |
+| 039 | 002 | 042 |
+| 040 | 002 | 043 |
+| 041 | 001 | 045 |
+| 042 | 001 | 046 |
 
 ## activity
 | activity_id | bpmn_element_id | activity_type | is_multi_instance | loop_type | is_ad_hoc | is_compensation | start_quantity | completion_quantity |
@@ -170,15 +175,16 @@
 | 001 | 006 | 001 |
 
 ## event
-| event_id | bpmn_element_id | event_type | event_definition_type | is_interrupting |
-|----------|-----------------|------------|----------------------|-----------------|
-| 001 | 001 | start | none | ##!empty!## |
-| 002 | 002 | start | message | ##!empty!## |
-| 003 | 011 | end | none | ##!empty!## |
-| 004 | 012 | end | error | ##!empty!## |
-| 005 | 037 | boundary | timer | true |
-| 006 | 039 | start | none | ##!empty!## |
-| 007 | 041 | end | none | ##!empty!## |
+| event_id | bpmn_element_id | event_type | event_definition_type | is_interrupting | attached_to_bpmn_element_id |
+|----------|-----------------|------------|----------------------|-----------------|------------------------------|
+| 001 | 001 | start | none | ##!empty!## | ##!empty!## |
+| 002 | 002 | start | message | ##!empty!## | ##!empty!## |
+| 003 | 011 | end | none | ##!empty!## | ##!empty!## |
+| 004 | 012 | end | error | ##!empty!## | ##!empty!## |
+| 005 | 037 | boundary | timer | true | 003 |
+| 006 | 039 | start | none | ##!empty!## | ##!empty!## |
+| 007 | 041 | end | none | ##!empty!## | ##!empty!## |
+| 008 | 045 | end | none | ##!empty!## | ##!empty!## |
 
 ## message_event_definition
 | message_event_definition_id | event_id | message_definition_id | operation_id |
@@ -203,7 +209,7 @@
 | 003 | 015 | 003 | 004 | false | ##!empty!## |
 | 004 | 016 | 004 | 005 | false | ##!empty!## |
 | 005 | 017 | 005 | 006 | false | ${amount < 1000} |
-| 006 | 018 | 005 | 009 | false | ${amount >= 1000} |
+| 006 | 018 | 005 | 009 | true | ##!empty!## |
 | 007 | 019 | 006 | 007 | false | ##!empty!## |
 | 008 | 020 | 007 | 008 | false | ##!empty!## |
 | 009 | 021 | 008 | 010 | false | ##!empty!## |
@@ -212,18 +218,19 @@
 | 012 | 024 | 004 | 012 | false | ${validationFailed} |
 | 013 | 042 | 039 | 040 | false | ##!empty!## |
 | 014 | 043 | 040 | 041 | false | ##!empty!## |
+| 015 | 046 | 037 | 045 | false | ##!empty!## |
 
 ## gateway
 | gateway_id | bpmn_element_id | gateway_type | gateway_direction | sequence_flow_id |
 |------------|-----------------|--------------|-------------------|------------------|
-| 001 | 005 | exclusive | diverging | ##!empty!## |
+| 001 | 005 | exclusive | diverging | 018 |
 | 002 | 010 | exclusive | converging | ##!empty!## |
 
 ## message_flow
-| message_flow_id | bpmn_element_id | source_bpmn_element_id | target_bpmn_element_id | message_definition_id |
-|-----------------|-----------------|------------------------|------------------------|-----------------------|
-| 001 | 036 | 003 | 038 | 002 |
-| 002 | 044 | 040 | 002 | 001 |
+| message_flow_id | bpmn_element_id | collaboration_id | source_bpmn_element_id | target_bpmn_element_id | message_definition_id |
+|-----------------|-----------------|------------------|------------------------|------------------------|-----------------------|
+| 001 | 036 | 001 | 003 | 038 | 002 |
+| 002 | 044 | 001 | 040 | 002 | 001 |
 
 ## association
 | association_id | bpmn_element_id | source_bpmn_element_id | target_bpmn_element_id | association_direction |
@@ -231,10 +238,10 @@
 | 001 | 035 | 030 | 005 | none |
 
 ## pool
-| pool_id | bpmn_element_id | bpmn_process_id | is_closed |
-|---------|-----------------|-----------------|-----------|
-| 001 | 025 | 001 | false |
-| 002 | 038 | 002 | false |
+| pool_id | bpmn_element_id | collaboration_id | bpmn_process_id | is_closed |
+|---------|-----------------|------------------|-----------------|-----------|
+| 001 | 025 | 001 | 001 | false |
+| 002 | 038 | 001 | 002 | false |
 
 ## lane
 | lane_id | bpmn_element_id | pool_id |
