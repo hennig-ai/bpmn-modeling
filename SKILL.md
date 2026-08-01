@@ -220,6 +220,13 @@ There are no separate tables for `exclusive_gateway`, `parallel_gateway`, etc. T
 ❌ WRONG: a `process_element` row for a pool or a message flow
 ✅ CORRECT: `collaboration_id` on the pool / message flow, no `process_element` row
 
+**Connections and Artifacts:**
+❌ WRONG: an association from a text annotation in a process to a message flow or pool of the collaboration
+✅ CORRECT: an artifact cannot leave its process — annotate the sending or receiving element instead
+
+❌ WRONG: a sequence flow whose source or target lies in another process, or is an artifact or data element
+✅ CORRECT: sequence flows connect flow objects of one and the same process; across container boundaries only a message flow connects
+
 ### 7. Data Integrity
 - Observe all constraints defined in the schema
 - Use only values from defined value domains (see `references/bpmn-schema.md`)
@@ -227,6 +234,7 @@ There are no separate tables for `exclusive_gateway`, `parallel_gateway`, etc. T
 - Every executable process (`is_executable=true`) must have at least one start event and one end event
 - All flow objects must be connected via sequence flows — no isolated elements ("islands"). Exceptions: start events (outgoing only), end events (incoming only), and boundary events (outgoing only — their incoming connection is the attachment to an activity, not a sequence flow)
 - Containment is split by element type: pools and message flows get **no** row in `process_element` — they belong to a collaboration via `collaboration_id`. Every other element gets exactly one `process_element` row
+- Connecting and artifact elements stay inside their own container: for a sequence flow, an association and a data association, both endpoints must belong to the same process as the element itself. The message flow is the only element type that connects across container boundaries — which is why it belongs to the collaboration
 
 ---
 

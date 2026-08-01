@@ -25,7 +25,7 @@ Element zu — auch ein Gateway oder ein Data Object.
 | MFL-003 | spec_v2 | message_flow | | | ASSERT TYPE_OF(target) IN (pool, event, service_task, user_task, script_task, business_rule_task, subprocess, call_activity) | Ziel eines Message Flows darf nur ein Pool, ein Event oder eine Aktivitaet sein. | Message flow {element_id} has a target of a type that cannot receive messages | BPMN 2.0.2 | no | |
 | MFL-010 | best_practice | message_flow | | | ASSERT message_definition_id != null AND message_definition_id != "" | Ein Message Flow sollte benennen, welchen Nachrichtentyp er transportiert. | Message flow {element_id} carries no message definition | BPMN 2.0.2 | no | |
 | MFL-020 | spec_v2 | message_flow | | | ASSERT collaboration_id == COLLABORATION_OF(source) AND collaboration_id == COLLABORATION_OF(target) | Beide Enden eines Message Flows muessen Teilnehmer derselben Kollaboration sein, naemlich der, die der Flow selbst nennt. | Message flow {element_id} connects participants outside its own collaboration | Schema v4.1, Validation Rule 10 | no | |
-| MFL-021 | spec_v2 | message_flow | | | ASSERT PROCESS_OF(self) == null | Ein Message Flow gehoert zu einer Kollaboration, nicht zu einem Prozess, und darf deshalb keinen Eintrag in process_element besitzen. | Message flow {element_id} has a process_element row but belongs to a collaboration | Schema v4.1, Validation Rule 9 | no | |
+| MFL-021 | basic | message_flow | | | ASSERT PROCESS_OF(self) == null | Ein Message Flow gehoert zu einer Kollaboration, nicht zu einem Prozess, und darf deshalb keinen Eintrag in process_element besitzen. | Message flow {element_id} has a process_element row but belongs to a collaboration | Schema v4.1, Validation Rule 9 | no | |
 
 ---
 
@@ -46,6 +46,17 @@ Schema stillschweigend zu weit werden.
 die der Flow selbst nennt. MFL-020 faengt zusaetzlich den Fall ab, dass ein Endpunkt
 ueberhaupt keinem Pool angehoert: dann liefert `COLLABORATION_OF` null und der Vergleich
 schlaegt fehl.
+
+**Warum MFL-021 auf `basic` steht und nicht auf `spec_v2`.** Die Regel ist aus
+Validierungsregel 9 des Schemas abgeleitet, nicht aus der Spezifikation — ihre
+`spec_reference` sagt es selbst. Eine BPMN-XML kann den Verstoss nicht ausdruecken: Dort steht
+ein Message Flow in der Kollaboration, weil er dort geschrieben ist, und kann nicht zugleich
+Prozessinhalt sein. Der Mangel entsteht erst durch die relationale Darstellung, in der
+Zugehoerigkeit eine eigene Zeile ist. Die Ebene `spec_v2` soll ausschliesslich Nachweisbares
+enthalten (siehe [collaboration.md](collaboration.md)), deshalb gehoert MFL-021 eine Ebene
+tiefer. Am Pruefverhalten aendert das nichts, weil `basic` in `spec_v2` und `best_practice`
+aufgeht. Dieselbe Begruendung gilt fuer [POL-002](pool.md) und
+[ELM-001](bpmn_element.md), die dieselbe Invariante von der anderen Seite pruefen.
 
 **Was hier nicht geprueft werden kann:** BPMN kennt Send- und Receive-Tasks mit
 festgelegter Kommunikationsrichtung. Das Schema v4.1 hat dafuer keine eigenen

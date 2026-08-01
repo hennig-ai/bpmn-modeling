@@ -504,6 +504,13 @@
     **Implementation Notes**:
     - This complements rule 6: rule 6 requires the two pools to be *different*, rule 10 requires them to be in the *same* collaboration
     - A message flow between participants of two different collaborations is invalid — such an interaction is one collaboration, not two
+11. A connecting or artifact element must not leave its own container. For any row in `sequence_flow`, `association` or `data_association`, let `container(e)` be the process that element `e` belongs to per rule 9. Then both `container(self) = container(source)` and `container(self) = container(target)` must hold.
+    
+    **Implementation Notes**:
+    - A pool and a message flow have no process (rule 9) and can therefore never be an endpoint of these three element types
+    - This is a consequence of rule 9, not an independent requirement: containment determines which diagram an element is laid out in, and a connection can only be drawn between elements of the same diagram
+    - The message flow is the exception that proves the rule — it is the only element type that may connect across container boundaries, and it belongs to the collaboration for exactly that reason
+    - BPMN itself does allow an association to a message flow, but only as an artifact *of the collaboration*. This schema has no container assignment for artifacts other than a process, so that case cannot be modelled — annotate the sending or receiving element instead
 
 ## Sample Process Instance
 
