@@ -3,7 +3,7 @@
 ## Schema Overview
 
 **Name**: BPMN Process Model Database Schema  
-**Version**: 4.1  
+**Version**: 4.2  
 **Purpose**: Store and manage Business Process Model and Notation (BPMN) process definitions, including flow objects, connecting objects, swimlanes, and artifacts.
 
 ## Domain Model Semantics
@@ -65,13 +65,15 @@
 | Column | Data Type | Description | Constraints | References |
 |--------|-----------|-------------|------------|------------|
 | bpmn_element_id | INTEGER | Unique identifier for the element | PK, AUTO_INCREMENT | |
-| name | VARCHAR(255) | Name of the element | | |
+| name | VARCHAR(255) | Name of the element | NOT NULL, UNIQUE | |
 | documentation | TEXT | Textual documentation or description of the element | | |
 | element_type | VARCHAR(50) | Discriminator indicating the type of element | NOT NULL | |
 
 **Value Domain for element_type**: ["service_task", "user_task", "script_task", "business_rule_task", "subprocess", "call_activity", "event", "gateway", "sequence_flow", "message_flow", "association", "pool", "lane", "data_object", "data_store", "text_annotation", "data_input", "data_output", "data_association"]
 
 **NOTE**: The values "activity" and "task" are NOT valid element_type values. Always use the most specific subtype (e.g. "user_task" instead of "task", "subprocess" instead of "activity").
+
+**NOTE**: Every element carries a name, and that name is unique across the whole model — `name` is `NOT NULL, UNIQUE`. The name identifies the element for a human reader independently of its numeric id, which is why it is mandatory even for elements whose name is never drawn in the diagram (see Validation Rule 12). The placeholder `##!empty!##` is not a name.
 
 ### Table: message_definition
 
@@ -82,6 +84,8 @@
 | message_definition_id | INTEGER | Unique identifier for the message | PK, AUTO_INCREMENT | |
 | name | VARCHAR(255) | Name of the message | NOT NULL | |
 | item_id | VARCHAR(50) | Reference to an Item Definition element | | |
+
+**NOTE**: A message is not a `bpmn_element`, so the uniqueness rule for element names does not apply to it — a message and the message flow carrying it may well have the same name. The name is mandatory here because it identifies the message type in the model, but it is deliberately **not** exported to BPMN XML (see Validation Rule 12).
 
 ### Table: signal_definition
 
@@ -511,6 +515,14 @@
     - This is a consequence of rule 9, not an independent requirement: containment determines which diagram an element is laid out in, and a connection can only be drawn between elements of the same diagram
     - The message flow is the exception that proves the rule — it is the only element type that may connect across container boundaries, and it belongs to the collaboration for exactly that reason
     - BPMN itself does allow an association to a message flow, but only as an artifact *of the collaboration*. This schema has no container assignment for artifacts other than a process, so that case cannot be modelled — annotate the sending or receiving element instead
+12. An element name and a diagram label are two different things. `bpmn_element.name` is mandatory and unique for every element; whether that name is drawn in the diagram is decided per element type when exporting, not by leaving the name empty.
+    
+    **Implementation Notes**:
+    - Sequence flows are labelled where the name carries information — at the exits of a diverging gateway — and stay unlabelled elsewhere. Associations have no `name` attribute in BPMN at all, so their names never reach the diagram
+    - A message flow is a special case, because the message it carries has no shape of its own: a BPMN viewer draws the envelope on the message flow's edge and puts the *message* name next to it. If both the message flow and its message have a name, two texts appear at the same place
+    - Therefore the message is exported **without** a name — `<bpmn:message id="Message_001" />` — while the message flow keeps its own. The single visible label is the element name, positioned by the layouter, and `messageRef` stays intact, so a message shared between a message flow and a message event still ties the two together
+    - `message_definition.name` stays mandatory in the model: it names the message type for a human reader and keeps the tables legible. It simply never reaches the XML — a field that is validated but not exported
+    - Consequence to be aware of: a process engine resolves incoming messages by the message *name*. A model exported this way documents the process faithfully but cannot be executed unchanged. Adding the names back later is additive — the ids and all references stay as they are
 
 ## Sample Process Instance
 

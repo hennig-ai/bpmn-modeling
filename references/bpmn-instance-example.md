@@ -69,7 +69,7 @@
 ## message_definition
 | message_definition_id | name | item_id |
 |----------------------|------|---------|
-| 001 | Invoice Received | item_1 |
+| 001 | Invoice Received Message | item_1 |
 | 002 | Status Update Message | item_2 |
 
 ## error_definition

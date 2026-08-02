@@ -45,6 +45,17 @@ andere Richtung — dass ein Message Flow bzw. ein Pool *keine* `process_element
 Zusammen mit ELM-001 ist Validierungsregel 9 in beide Richtungen vollzogen. Alle drei Regeln
 stehen aus demselben Grund auf `basic`.
 
+**Warum es keine Regel zum Elementnamen gibt.** Jedes Element traegt einen Namen, und der ist
+modellweit eindeutig. Das steht als Spalten-Constraint `NOT NULL, UNIQUE` an
+`bpmn_element.name` im Schema und braucht deshalb keine Regelzeile. Die Belegungspflicht setzt
+die Constraint-Validierung durch, und zwar auch gegen den Platzhalter `##!empty!##`, der als
+NULL gilt. Die Eindeutigkeit dagegen wird derzeit **nicht** geprueft: `bpmn_lib` liest `UNIQUE`
+in die Spaltendefinition ein, registriert daraus aber keinen Tabellen-Constraint, weshalb die
+Pruefung ueber eine leere Liste laeuft. Das betrifft alle 27 UNIQUE-Spalten des Schemas, nicht
+nur diese eine; nachverfolgt in hennig-ai/bpmn-lib-private#2. Eine Regel waere kein Ersatz:
+Die Regelsprache kennt keine Konstruktion, die Werte einer Spalte ueber alle Zeilen hinweg
+vergleicht — `COUNT` zaehlt Navigationen und Elementtypen, nicht Werte.
+
 **Was sich hier nicht ausdruecken laesst: „genau eine" Zeile.** Die Regelsprache kann
 `process_element` nicht zaehlen, und der Navigator liefert bei mehreren Zeilen still die
 erste. Ein Element, das zwei Prozessen zugeordnet ist, bleibt damit unbemerkt — anders als bei

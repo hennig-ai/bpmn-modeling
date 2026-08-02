@@ -6,7 +6,7 @@ description: >
   to validate/check a BPMN model. Do NOT trigger for general process descriptions
   without BPMN context or other model types.
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
 ---
 
 # BPMN Modeling — Skill
@@ -220,6 +220,9 @@ There are no separate tables for `exclusive_gateway`, `parallel_gateway`, etc. T
 ❌ WRONG: a `process_element` row for a pool or a message flow
 ✅ CORRECT: `collaboration_id` on the pool / message flow, no `process_element` row
 
+❌ WRONG: leaving the name of a message flow or of its `message_definition` empty to avoid a doubled caption at the envelope symbol
+✅ CORRECT: both names are mandatory and stay filled — the export decides what is drawn and emits the message without a name (see Validation Rule 12 in `references/bpmn-schema.md`)
+
 **Connections and Artifacts:**
 ❌ WRONG: an association from a text annotation in a process to a message flow or pool of the collaboration
 ✅ CORRECT: an artifact cannot leave its process — annotate the sending or receiving element instead
@@ -229,6 +232,8 @@ There are no separate tables for `exclusive_gateway`, `parallel_gateway`, etc. T
 
 ### 7. Data Integrity
 - Observe all constraints defined in the schema
+- Every element carries a name, and that name is unique across the whole model (`bpmn_element.name` is `NOT NULL, UNIQUE`). This holds regardless of whether the name is drawn in the diagram — `##!empty!##` is not a name
+- A name is not a label: whether an element's name becomes visible in the diagram is decided per element type when exporting (see Validation Rule 12 in `references/bpmn-schema.md`). Never leave a name empty to keep the diagram clean
 - Use only values from defined value domains (see `references/bpmn-schema.md`)
 - Ensure inheritance relationships are consistent
 - Every executable process (`is_executable=true`) must have at least one start event and one end event
