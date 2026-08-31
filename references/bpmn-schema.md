@@ -65,7 +65,7 @@
 | Column | Data Type | Description | Constraints | References |
 |--------|-----------|-------------|------------|------------|
 | bpmn_element_id | INTEGER | Unique identifier for the element | PK, AUTO_INCREMENT | |
-| name | VARCHAR(255) | Name of the element | NOT NULL, UNIQUE | |
+| name | VARCHAR(255) | Name of the element | NOT NULL | |
 | documentation | TEXT | Textual documentation or description of the element | | |
 | element_type | VARCHAR(50) | Discriminator indicating the type of element | NOT NULL | |
 
@@ -73,7 +73,7 @@
 
 **NOTE**: The values "activity" and "task" are NOT valid element_type values. Always use the most specific subtype (e.g. "user_task" instead of "task", "subprocess" instead of "activity").
 
-**NOTE**: Every element carries a name, and that name is unique across the whole model — `name` is `NOT NULL, UNIQUE`. The name identifies the element for a human reader independently of its numeric id, which is why it is mandatory even for elements whose name is never drawn in the diagram (see Validation Rule 12). The placeholder `##!empty!##` is not a name.
+**NOTE**: Every element carries a name — `name` is `NOT NULL`. The name identifies the element for a human reader independently of its numeric id, which is why it is mandatory even for elements whose name is never drawn in the diagram (see Validation Rule 12). The placeholder `##!empty!##` is not a name. Per the BPMN 2.0 specification, `name` is optional and carries no uniqueness constraint; this model requires it (for readability) but, as of this change, no longer enforces uniqueness across the model, in line with the spec.
 
 ### Table: message_definition
 
@@ -85,7 +85,7 @@
 | name | VARCHAR(255) | Name of the message | NOT NULL | |
 | item_id | VARCHAR(50) | Reference to an Item Definition element | | |
 
-**NOTE**: A message is not a `bpmn_element`, so the uniqueness rule for element names does not apply to it — a message and the message flow carrying it may well have the same name. The name is mandatory here because it identifies the message type in the model, but it is deliberately **not** exported to BPMN XML (see Validation Rule 12).
+**NOTE**: A message is not a `bpmn_element` — a message and the message flow carrying it may well have the same name. The name is mandatory here because it identifies the message type in the model, but it is deliberately **not** exported to BPMN XML (see Validation Rule 12).
 
 ### Table: signal_definition
 
@@ -184,7 +184,7 @@
 | script | TEXT | The script code to execute | | |
 | script_format | VARCHAR(50) | Format or language of the script | | |
 
-**Value Domain for script_format**: ["javascript", "groovy", "python", "java", "other"]
+**Value Domain for script_format**: ["javascript", "groovy", "python", "java", "other", "text/x-git-diff", "text/markdown", "text/x-pytest-output", "text/x-flutter-output"]
 
 ### Table: business_rule_task
 
@@ -515,7 +515,7 @@
     - This is a consequence of rule 9, not an independent requirement: containment determines which diagram an element is laid out in, and a connection can only be drawn between elements of the same diagram
     - The message flow is the exception that proves the rule — it is the only element type that may connect across container boundaries, and it belongs to the collaboration for exactly that reason
     - BPMN itself does allow an association to a message flow, but only as an artifact *of the collaboration*. This schema has no container assignment for artifacts other than a process, so that case cannot be modelled — annotate the sending or receiving element instead
-12. An element name and a diagram label are two different things. `bpmn_element.name` is mandatory and unique for every element; whether that name is drawn in the diagram is decided per element type when exporting, not by leaving the name empty.
+12. An element name and a diagram label are two different things. `bpmn_element.name` is mandatory for every element; whether that name is drawn in the diagram is decided per element type when exporting, not by leaving the name empty.
     
     **Implementation Notes**:
     - Sequence flows are labelled where the name carries information — at the exits of a diverging gateway — and stay unlabelled elsewhere. Associations have no `name` attribute in BPMN at all, so their names never reach the diagram

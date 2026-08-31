@@ -55,9 +55,6 @@ from basic_framework.proc_frame import log_and_raise
 from bpmn_lib.navigator import create_navigator
 from bpmn_lib.validation import BPMNValidationError
 
-SCHEMA_FILENAME: str = "bpmn-schema.md"
-HIERARCHY_FILENAME: str = "bpmn-hierarchy.md"
-
 
 def get_version() -> str:
     """Reads the project version from pyproject.toml.
@@ -101,17 +98,13 @@ def main() -> None:
         data_file: str = sys.argv[1]
         validation_level: str = sys.argv[2] if len(sys.argv) >= 3 else "best_practice"
         metadata_dir: Path = (Path(__file__).parent.parent / "references").resolve()
-        schema_file: str = str(metadata_dir / SCHEMA_FILENAME)
-        hierarchy_file: str = str(metadata_dir / HIERARCHY_FILENAME)
 
         # Create navigator via bpmn_lib
         navigator = create_navigator(
-            schema_file=schema_file,
+            skill_dir=str(metadata_dir),
             data_file=data_file,
-            hierarchy_file=hierarchy_file,
+            validation_level=validation_level,
             report_target=sys.stdout,
-            rules_dir=str(metadata_dir / "rules"),
-            validation_level=validation_level
         )
 
         # Output statistics
