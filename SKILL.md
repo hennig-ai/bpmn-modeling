@@ -232,7 +232,7 @@ There are no separate tables for `exclusive_gateway`, `parallel_gateway`, etc. T
 
 ### 7. Data Integrity
 - Observe all constraints defined in the schema
-- Every element carries a name, and that name is unique across the whole model (`bpmn_element.name` is `NOT NULL, UNIQUE`). This holds regardless of whether the name is drawn in the diagram — `##!empty!##` is not a name
+- Every element carries a name (`bpmn_element.name` is `NOT NULL`); names need not be unique — per the BPMN 2.0 spec only IDs are unique. This holds regardless of whether the name is drawn in the diagram — `##!empty!##` is not a name
 - A name is not a label: whether an element's name becomes visible in the diagram is decided per element type when exporting (see Validation Rule 12 in `references/bpmn-schema.md`). Never leave a name empty to keep the diagram clean
 - Use only values from defined value domains (see `references/bpmn-schema.md`)
 - Ensure inheritance relationships are consistent
