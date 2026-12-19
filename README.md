@@ -19,39 +19,32 @@ BPMN models as structured Markdown tables. It supports:
 
 ## Installation
 
-Skills are installed by cloning the repository into the directory where your AI agent looks for skills. There is no separate install command — placing the files in the right location is all it takes. The agent automatically discovers any `SKILL.md` file in its skills directory.
+The skill is distributed as a single ZIP for all platforms: download `bpmn-modeling-skill.zip` from the [latest GitHub Release](https://github.com/hennig-ai/bpmn-modeling/releases/latest).
+
+The ZIP brings its own Python libraries in `lib/`. Nothing has to be installed with pip, and the skill does not touch the Python environment of your machine. The only requirement is **Python 3.10 or newer**.
+
+The ZIP contains the folder `bpmn-modeling/`. Unpack it **into** the skills directory of your agent, so that the result is `<skills-directory>/bpmn-modeling/SKILL.md`. The agent discovers the skill automatically.
+
+> **Note:** Cloning this repository does not give you a working skill — the libraries in `lib/` are only added when the release ZIP is built.
 
 ### Claude Code
 
-From your project root, clone the skill into the skills directory:
-
-```bash
-# Project-level (shared via git)
-git clone https://github.com/hennig-ai/bpmn-modeling.git .claude/skills/bpmn-modeling
-pip install .claude/skills/bpmn-modeling
-
-# Personal (available across all projects)
-git clone https://github.com/hennig-ai/bpmn-modeling.git ~/.claude/skills/bpmn-modeling
-pip install ~/.claude/skills/bpmn-modeling
-```
+| Scope | Unpack into |
+|-------|-------------|
+| Project-level (shared via git) | `.claude/skills/` in your project |
+| Personal (all your projects) | `~/.claude/skills/` |
 
 ### Claude.ai (Cowork)
 
-Download `bpmn-modeling-skill.zip` from the [latest GitHub Release](https://github.com/hennig-ai/bpmn-modeling/releases/latest) and upload it via the Claude.ai interface. The zip includes bundled wheels for offline dependency installation. See [Using skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude) for details.
+Upload `bpmn-modeling-skill.zip` via the Claude.ai interface as it is, without unpacking. See [Using skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude) for details.
 
 ### OpenAI Codex CLI
 
-```bash
-git clone https://github.com/hennig-ai/bpmn-modeling.git .agents/skills/bpmn-modeling
-pip install .agents/skills/bpmn-modeling
-```
+Unpack into `.agents/skills/` in your project.
 
 ### GitHub Copilot
 
-```bash
-git clone https://github.com/hennig-ai/bpmn-modeling.git .github/skills/bpmn-modeling
-pip install .github/skills/bpmn-modeling
-```
+Unpack into `.github/skills/` in your project.
 
 ### Claude.ai Projects (alternative)
 
@@ -65,7 +58,7 @@ Note that in Projects, all reference files are always in context (no lazy loadin
 
 ### Other platforms
 
-Any AI agent that supports the [Agent Skills standard](https://agentskills.io) can use this skill. Clone the repository into the platform's skills directory.
+Any AI agent that supports the [Agent Skills standard](https://agentskills.io) can use this skill. Unpack the release ZIP into the platform's skills directory.
 
 > **Note:** This skill has only been tested on Claude Code and Claude.ai (Cowork). It should work on any platform that supports the Agent Skills standard, but is not guaranteed.
 
@@ -89,6 +82,16 @@ Trigger the skill with BPMN-specific requests, e.g.:
 - "Add an Exclusive Gateway to the model"
 - "Modify the existing BPMN model"
 - "Validate the BPMN model including best practices"
+
+## Development
+
+The libraries `bpmn-lib` and `basic-framework` are pinned to exact versions in `pyproject.toml`. These pins decide what goes into `lib/` of the release ZIP.
+
+- **Working on the skill:** In the repository there is no `lib/`, so `validate_bpmn.py` uses the libraries of the active venv. Install them there, editable from their source folders if you develop them at the same time.
+- **Building the ZIP locally:** `python tools/build_skill_zip.py` (Python 3.11+) writes `dist/bpmn-modeling-skill.zip`. Test it by unpacking it and running the validation with a Python that has none of the libraries installed.
+- **Releasing:** Raise the version in `pyproject.toml` and `SKILL.md`, commit on `main`, then run `python tools/release.py`. It tags `v<version>` and pushes `main` and the tag to both repositories; the workflow in the public repository builds, smoke-tests and publishes the ZIP.
+
+A new library version only reaches the skill after it is published on PyPI and its pin is raised here.
 
 ## License
 

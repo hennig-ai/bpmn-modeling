@@ -1,0 +1,73 @@
+name: Release Skill ZIP
+
+# Started by tools/release.py, which pushes the tag v<version>.
+# Releases are published from the public repository only.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    if: github.repository == 'hennig-ai/bpmn-modeling'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12 for the build
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check that the tag matches the version in pyproject.toml
+        run: |
+          python - <<'EOF'
+          import os, sys, tomllib
+          version = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
+          tag = os.environ["GITHUB_REF_NAME"]
+          if tag != f"v{version}":
+              sys.exit(f"Tag {tag} does not match version {version} in pyproject.toml")
+          EOF
+
+      - name: Install the pinned dependencies (needed by the build script)
+        run: |
+          python - <<'EOF'
+          import subprocess, sys, tomllib
+          dependencies = tomllib.load(open("pyproject.toml", "rb"))["project"]["dependencies"]
+          subprocess.run([sys.executable, "-m", "pip", "install", *dependencies], check=True)
+          EOF
+
+      - name: Build skill ZIP
+        run: python tools/build_skill_zip.py
+
+      - name: Set up a fresh Python 3.10 for the smoke test
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Smoke test - validate the example model from the unpacked ZIP
+        run: |
+          mkdir "$RUNNER_TEMP/skilltest"
+          unzip -q dist/bpmn-modeling-skill.zip -d "$RUNNER_TEMP/skilltest"
+          cd "$RUNNER_TEMP/skilltest"
+          python bpmn-modeling/scripts/validate_bpmn.py bpmn-modeling/references/bpmn-instance-example.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "BPMN Modeling Skill ${{ github.ref_name }}"
+          body: |
+            BPMN Modeling Skill as a ready-to-use ZIP. It brings its own Python
+            libraries in `lib/`; nothing has to be installed with pip.
+
+            **Requirement:** Python 3.10 or newer.
+
+            **Install:** See the Installation section of the README.
+          files: dist/bpmn-modeling-skill.zip
