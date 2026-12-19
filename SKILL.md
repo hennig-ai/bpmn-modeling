@@ -6,7 +6,7 @@ description: >
   to validate/check a BPMN model. Do NOT trigger for general process descriptions
   without BPMN context or other model types.
 metadata:
-  version: "3.1.0"
+  version: "4.0.0"
 ---
 
 # BPMN Modeling — Skill
@@ -32,7 +32,7 @@ Examples that trigger:
 
 ## Reference Files
 
-This skill works with the following reference documents in the same repository:
+This skill works with the following reference documents in the skill folder:
 
 | File | Purpose |
 |------|---------|
@@ -289,6 +289,13 @@ python <skill-path>/scripts/validate_bpmn.py <model_file>
 ```
 
 The script writes all output to stdout (results and errors).
+
+By default the script validates against `spec_v2`, the rules required by the BPMN 2.0 specification. Only when the user explicitly asks for best practices, pass the level as second argument:
+```bash
+python <skill-path>/scripts/validate_bpmn.py <model_file> best_practice
+```
+
+The script needs Python 3.10 or newer. It brings its own libraries in `lib/` next to `scripts/`. Do NOT install anything with pip — not even when an import fails; report the error to the user instead.
 
 ### Auto-Repair Loop
 

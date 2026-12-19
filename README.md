@@ -79,8 +79,8 @@ python scripts/validate_bpmn.py <data_file> [validation_level]
 
 | Level | Description |
 |-------|-------------|
-| `spec_v2` | Rules required by the BPMN 2.0 specification |
-| `best_practice` (default) | spec_v2 + additional rules for clean, maintainable models |
+| `spec_v2` (default) | Rules required by the BPMN 2.0 specification |
+| `best_practice` | spec_v2 + additional rules for clean, maintainable models |
 
 ## Usage
 
@@ -88,7 +88,7 @@ Trigger the skill with BPMN-specific requests, e.g.:
 - "Create a BPMN model for an order process"
 - "Add an Exclusive Gateway to the model"
 - "Modify the existing BPMN model"
-- "Validate the BPMN model against spec_v2 only"
+- "Validate the BPMN model including best practices"
 
 ## License
 

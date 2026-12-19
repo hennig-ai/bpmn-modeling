@@ -25,14 +25,20 @@ Layout assumption:
     ``<root>`` is derived from ``__file__``; no absolute path or CLI
     argument for the metadata directory is required.
 
+Libraries:
+    In the release package the libraries (bpmn_lib, basic_framework) are
+    bundled in ``<root>/lib/`` and take precedence over anything installed
+    in the Python environment. In the development checkout there is no
+    ``lib/``; the libraries come from the active venv.
+
 Validation Levels:
     The optional third argument selects which rule set is applied. If
-    omitted, "best_practice" is used.
+    omitted, "spec_v2" is used.
 
-    spec_v2:
+    spec_v2 (default):
         Applies all rules required by the BPMN 2.0 specification
         (includes the basic rule set).
-    best_practice (default):
+    best_practice:
         Applies spec_v2 rules plus additional best-practice rules
         recommended for clean, maintainable BPMN models.
     personal:
@@ -46,6 +52,10 @@ import logging
 import sys
 import re
 from pathlib import Path
+
+LIB_DIR: Path = Path(__file__).resolve().parent.parent / "lib"
+if LIB_DIR.is_dir():
+    sys.path.insert(0, str(LIB_DIR))
 
 from basic_framework import (
     proc_frame_start,
@@ -96,7 +106,7 @@ def main() -> None:
         print(f"Validating BPMN model...")
 
         data_file: str = sys.argv[1]
-        validation_level: str = sys.argv[2] if len(sys.argv) >= 3 else "best_practice"
+        validation_level: str = sys.argv[2] if len(sys.argv) >= 3 else "spec_v2"
         metadata_dir: Path = (Path(__file__).parent.parent / "references").resolve()
 
         # Create navigator via bpmn_lib
