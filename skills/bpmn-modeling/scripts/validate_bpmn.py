@@ -67,29 +67,35 @@ from bpmn_lib.validation import BPMNValidationError
 
 
 def get_version() -> str:
-    """Reads the project version from pyproject.toml.
+    """Reads ``metadata.version`` from the frontmatter of this skill's SKILL.md.
 
-    Locates pyproject.toml relative to this module and extracts the
-    version from the [project] section using a regex pattern.
+    SKILL.md is the one file that sits next to ``scripts/`` both in the
+    repository and in the release package, so it is the version source at
+    runtime. (pyproject.toml lives at the repository root and is not part of
+    the skill folder.)
 
     Returns:
-        The version number as string (e.g. "1.0.0")
+        The version number as string (e.g. "5.0.0")
 
     Raises:
-        FileNotFoundError: If pyproject.toml is not found
-        ValueError: If version cannot be extracted
+        FileNotFoundError: If SKILL.md is not found
+        ValueError: If the frontmatter or the version cannot be extracted
     """
-    project_root = Path(__file__).parent.parent
-    pyproject_path = project_root / "pyproject.toml"
+    skill_md: Path = Path(__file__).resolve().parent.parent / "SKILL.md"
 
-    if not pyproject_path.exists():
-        log_and_raise(FileNotFoundError(f"pyproject.toml not found: {pyproject_path}"))
+    if not skill_md.is_file():
+        log_and_raise(FileNotFoundError(f"SKILL.md not found: {skill_md}"))
 
-    content: str = pyproject_path.read_text(encoding="utf-8")
-    match: re.Match[str] | None = re.search(r'^version\s*=\s*"([^"]+)"', content, re.MULTILINE)
+    content: str = skill_md.read_text(encoding="utf-8")
+    frontmatter: re.Match[str] | None = re.match(r"^---\r?\n(.*?)\r?\n---", content, re.DOTALL)
+    if frontmatter is None:
+        log_and_raise(ValueError(f"No frontmatter found in {skill_md}"))
 
+    match: re.Match[str] | None = re.search(
+        r'^\s+version:\s*"([^"]+)"\s*$', frontmatter.group(1), re.MULTILINE
+    )
     if match is None:
-        log_and_raise(ValueError(f"version not found in {pyproject_path}"))
+        log_and_raise(ValueError(f"metadata.version not found in {skill_md}"))
 
     return match.group(1)
 

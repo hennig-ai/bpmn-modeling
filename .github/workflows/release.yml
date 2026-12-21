@@ -51,23 +51,46 @@ jobs:
         with:
           python-version: "3.10"
 
-      - name: Smoke test - validate the example model from the unpacked ZIP
+      - name: Smoke test - both skills from the unpacked skill ZIPs
         run: |
-          mkdir "$RUNNER_TEMP/skilltest"
+          mkdir -p "$RUNNER_TEMP/skilltest/out"
           unzip -q dist/bpmn-modeling-skill.zip -d "$RUNNER_TEMP/skilltest"
+          unzip -q dist/bpmn-md-to-xml-skill.zip -d "$RUNNER_TEMP/skilltest"
           cd "$RUNNER_TEMP/skilltest"
           python bpmn-modeling/scripts/validate_bpmn.py bpmn-modeling/references/bpmn-instance-example.md
+          python bpmn-md-to-xml/scripts/export_bpmn_xml.py bpmn-modeling/references/bpmn-instance-example.md out --layout=python
+          ls out/*.bpmn
+
+      - name: Smoke test - both skills from the unpacked plugin ZIP
+        run: |
+          mkdir -p "$RUNNER_TEMP/plugintest/out"
+          unzip -q dist/bpmn-tools-plugin.zip -d "$RUNNER_TEMP/plugintest"
+          cd "$RUNNER_TEMP/plugintest"
+          test -f .claude-plugin/plugin.json
+          python skills/bpmn-modeling/scripts/validate_bpmn.py skills/bpmn-modeling/references/bpmn-instance-example.md
+          python skills/bpmn-md-to-xml/scripts/export_bpmn_xml.py skills/bpmn-modeling/references/bpmn-instance-example.md out --layout=python
+          ls out/*.bpmn
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: "BPMN Modeling Skill ${{ github.ref_name }}"
+          name: "BPMN Tools ${{ github.ref_name }}"
           body: |
-            BPMN Modeling Skill as a ready-to-use ZIP. It brings its own Python
-            libraries in `lib/`; nothing has to be installed with pip.
+            Ready-to-use ZIPs. Each skill brings its own Python libraries in
+            `lib/`; nothing has to be installed with pip.
 
-            **Requirement:** Python 3.10 or newer.
+            | File | Content |
+            |------|---------|
+            | `bpmn-modeling-skill.zip` | Skill: create, modify and validate BPMN models as Markdown tables |
+            | `bpmn-md-to-xml-skill.zip` | Skill: export BPMN Markdown models to BPMN 2.0 XML |
+            | `bpmn-tools-plugin.zip` | Plugin `bpmn-tools` with both skills |
+
+            **Requirement:** Python 3.10 or newer. Node.js >= 22.12 is optional
+            (better diagram layout in bpmn-md-to-xml).
 
             **Install:** See the Installation section of the README.
-          files: dist/bpmn-modeling-skill.zip
+          files: |
+            dist/bpmn-modeling-skill.zip
+            dist/bpmn-md-to-xml-skill.zip
+            dist/bpmn-tools-plugin.zip

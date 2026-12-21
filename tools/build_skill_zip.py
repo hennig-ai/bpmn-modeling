@@ -1,92 +1,79 @@
-"""Builds the release ZIP of the skill.
+"""Builds the release ZIPs: one per skill and one for the plugin.
 
-The ZIP contains the skill files and the libraries pinned in
-pyproject.toml. The libraries are installed unpacked into ``lib/``, so the
-skill runs without any installation step and without network access::
+Every skill is assembled into a complete, self-contained folder first:
 
-    bpmn-modeling/
-        SKILL.md
+    <skill>/
+        SKILL.md, scripts/, ...   the skill folder from skills/<skill>/
         LICENSE
-        pyproject.toml
-        references/
-        scripts/
-        lib/            bpmn_lib, basic_framework (pinned versions)
+        lib/                      bpmn_lib, basic_framework (pinned versions)
+        references/               bpmn-md-to-xml only: schema, hierarchy and
+                                  rules/, copied from skills/bpmn-modeling/
+
+The assembled folders are zipped individually and, together with the
+plugin manifest, as the plugin:
+
+    dist/bpmn-modeling-skill.zip      bpmn-modeling/...
+    dist/bpmn-md-to-xml-skill.zip     bpmn-md-to-xml/...
+    dist/<plugin>-plugin.zip          .claude-plugin/plugin.json, LICENSE,
+                                      skills/bpmn-modeling/...,
+                                      skills/bpmn-md-to-xml/...
 
 Usage:
     python tools/build_skill_zip.py
 
-Output:
-    dist/bpmn-modeling-skill.zip
-
 Requirements:
     Python 3.11+ (tomllib), pip, network access to PyPI.
 
-The build fails if a dependency in pyproject.toml is not an exact pin
-(name==version), if a library is not available as pure-Python wheel for
-the target Python, or if lib/ ends up with anything other than exactly
-the pinned distributions (e.g. an unpinned transitive dependency).
+The build fails if
+    - pyproject.toml, plugin.json and the SKILL.md files disagree on the version,
+    - a dependency is not an exact pin (name==version),
+    - a library is not available as pure-Python wheel for the target Python,
+    - lib/ ends up with anything other than exactly the pinned distributions,
+    - a skill folder in the repository already contains lib/ or a references/
+      that the build is supposed to provide (single source).
 
-The libraries are staged in a fresh directory below the system temp
-folder; it is not removed by this script.
+Everything is assembled in a fresh directory below the system temp folder,
+which is printed and not removed by this script, so the assembled skill
+folders can be tested directly.
 """
 
 import os
-import re
+import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List, Set
+from typing import Dict, List, Set
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from basic_framework.proc_frame import log_and_raise
 
-REPO_ROOT: Path = Path(__file__).resolve().parent.parent
-PYPROJECT: Path = REPO_ROOT / "pyproject.toml"
-ZIP_PATH: Path = REPO_ROOT / "dist" / "bpmn-modeling-skill.zip"
-ZIP_PREFIX: str = "bpmn-modeling"
+from project_metadata import (
+    PLUGIN_MANIFEST,
+    REPO_ROOT,
+    SKILLS_DIR,
+    check_versions,
+    normalize_name,
+    read_pins,
+    read_plugin_manifest,
+    skill_names,
+)
 
-SKILL_FILES: List[str] = ["SKILL.md", "LICENSE", "pyproject.toml"]
-SKILL_DIRS: List[str] = ["references", "scripts"]
+DIST_DIR: Path = REPO_ROOT / "dist"
+LICENSE_FILE: Path = REPO_ROOT / "LICENSE"
 EXCLUDED_DIRS: Set[str] = {"__pycache__"}
 
-# Oldest Python the skill has to run on (Claude Cowork VM: Python 3.10).
+# Oldest Python the skills have to run on (Claude Cowork VM: Python 3.10).
 TARGET_PYTHON: str = "3.10"
 
-PIN_PATTERN: re.Pattern[str] = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([A-Za-z0-9.]+)$")
-
-
-def normalize_name(name: str) -> str:
-    """Normalizes a distribution name according to PEP 503."""
-    return re.sub(r"[-_.]+", "-", name).lower()
-
-
-def read_pins() -> Dict[str, str]:
-    """Reads the dependencies from pyproject.toml; each must be an exact pin.
-
-    Returns:
-        Mapping of normalized distribution name to pinned version.
-    """
-    with PYPROJECT.open("rb") as file:
-        data: Dict[str, Any] = tomllib.load(file)
-
-    if "project" not in data or "dependencies" not in data["project"]:
-        log_and_raise(ValueError(f"[project].dependencies missing in {PYPROJECT}"))
-
-    dependencies: List[str] = data["project"]["dependencies"]
-    if not dependencies:
-        log_and_raise(ValueError(f"[project].dependencies is empty in {PYPROJECT}"))
-
-    pins: Dict[str, str] = {}
-    for dependency in dependencies:
-        match = PIN_PATTERN.match(dependency.strip())
-        if match is None:
-            log_and_raise(ValueError(
-                f"Dependency '{dependency}' in {PYPROJECT} is not an exact pin (name==version)"
-            ))
-        pins[normalize_name(match.group(1))] = match.group(2)
-    return pins
+# Schema, hierarchy and rules exist once, in the bpmn-modeling skill. Skills
+# listed here get a copy of the named entries in their own references/.
+REFERENCES_SOURCE: Path = SKILLS_DIR / "bpmn-modeling" / "references"
+SHARED_REFERENCES: Dict[str, List[str]] = {
+    "bpmn-md-to-xml": ["bpmn-schema.md", "bpmn-hierarchy.md", "rules"],
+}
 
 
 def install_libs(pins: Dict[str, str], lib_dir: Path) -> None:
@@ -128,40 +115,93 @@ def verify_libs(pins: Dict[str, str], lib_dir: Path) -> None:
         ))
 
 
-def add_tree(archive: zipfile.ZipFile, source_dir: Path, arc_root: str) -> None:
-    """Adds source_dir recursively to the archive below arc_root."""
-    if not source_dir.is_dir():
-        log_and_raise(FileNotFoundError(f"Directory not found: {source_dir}"))
+def check_source_skill(name: str) -> None:
+    """Fails if the repository skill folder holds what the build provides."""
+    source: Path = SKILLS_DIR / name
+    if (source / "lib").exists():
+        log_and_raise(ValueError(
+            f"{source / 'lib'} must not exist in the repository; lib/ is added by the build"
+        ))
+    if name in SHARED_REFERENCES and (source / "references").exists():
+        log_and_raise(ValueError(
+            f"{source / 'references'} must not exist in the repository; schema, hierarchy "
+            f"and rules exist only in {REFERENCES_SOURCE} and are copied in by the build"
+        ))
 
-    for root, dirs, files in os.walk(source_dir):
-        dirs[:] = sorted(d for d in dirs if d not in EXCLUDED_DIRS)
-        for filename in sorted(files):
-            path: Path = Path(root) / filename
-            archive.write(path, f"{arc_root}/{path.relative_to(source_dir).as_posix()}")
+
+def assemble_skill(name: str, lib_dir: Path, target: Path) -> None:
+    """Assembles the complete skill folder <name> at target."""
+    check_source_skill(name)
+    shutil.copytree(
+        SKILLS_DIR / name, target, ignore=shutil.ignore_patterns(*EXCLUDED_DIRS)
+    )
+    shutil.copy2(LICENSE_FILE, target / "LICENSE")
+    shutil.copytree(lib_dir, target / "lib")
+
+    if name in SHARED_REFERENCES:
+        references: Path = target / "references"
+        references.mkdir()
+        for entry in SHARED_REFERENCES[name]:
+            source: Path = REFERENCES_SOURCE / entry
+            if source.is_dir():
+                shutil.copytree(source, references / entry,
+                                ignore=shutil.ignore_patterns(*EXCLUDED_DIRS))
+            elif source.is_file():
+                shutil.copy2(source, references / entry)
+            else:
+                log_and_raise(FileNotFoundError(f"Shared reference not found: {source}"))
+
+
+def zip_tree(zip_path: Path, source_dir: Path, arc_prefix: str) -> None:
+    """Writes source_dir recursively into zip_path below arc_prefix.
+
+    An empty arc_prefix puts the contents of source_dir at the archive root.
+    """
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for root, dirs, files in os.walk(source_dir):
+            dirs.sort()
+            for filename in sorted(files):
+                path: Path = Path(root) / filename
+                relative: str = path.relative_to(source_dir).as_posix()
+                archive.write(path, f"{arc_prefix}/{relative}" if arc_prefix else relative)
 
 
 def main() -> None:
+    version: str = check_versions()
     pins: Dict[str, str] = read_pins()
-    print("Pinned libraries:")
-    for name, version in pins.items():
-        print(f"  {name}=={version}")
+    plugin_name: str = read_plugin_manifest()["name"]
+    names: List[str] = skill_names()
 
-    staging_dir: Path = Path(tempfile.mkdtemp(prefix="bpmn-skill-build-"))
-    lib_dir: Path = staging_dir / "lib"
+    print(f"Version: {version}")
+    print(f"Plugin:  {plugin_name}")
+    print(f"Skills:  {', '.join(names)}")
+    print("Pinned libraries:")
+    for lib_name, lib_version in pins.items():
+        print(f"  {lib_name}=={lib_version}")
+
+    staging_dir: Path = Path(tempfile.mkdtemp(prefix="bpmn-tools-build-"))
     print(f"Staging: {staging_dir}")
 
+    lib_dir: Path = staging_dir / "lib"
     install_libs(pins, lib_dir)
     verify_libs(pins, lib_dir)
 
-    ZIP_PATH.parent.mkdir(exist_ok=True)
-    with zipfile.ZipFile(ZIP_PATH, "w", zipfile.ZIP_DEFLATED) as archive:
-        for filename in SKILL_FILES:
-            archive.write(REPO_ROOT / filename, f"{ZIP_PREFIX}/{filename}")
-        for dirname in SKILL_DIRS:
-            add_tree(archive, REPO_ROOT / dirname, f"{ZIP_PREFIX}/{dirname}")
-        add_tree(archive, lib_dir, f"{ZIP_PREFIX}/lib")
+    plugin_dir: Path = staging_dir / "plugin"
+    (plugin_dir / ".claude-plugin").mkdir(parents=True)
+    shutil.copy2(PLUGIN_MANIFEST, plugin_dir / ".claude-plugin" / "plugin.json")
+    shutil.copy2(LICENSE_FILE, plugin_dir / "LICENSE")
+    for name in names:
+        assemble_skill(name, lib_dir, plugin_dir / "skills" / name)
 
-    print(f"Created: {ZIP_PATH}")
+    DIST_DIR.mkdir(exist_ok=True)
+    for name in names:
+        zip_path: Path = DIST_DIR / f"{name}-skill.zip"
+        zip_tree(zip_path, plugin_dir / "skills" / name, name)
+        print(f"Created: {zip_path}")
+
+    plugin_zip: Path = DIST_DIR / f"{plugin_name}-plugin.zip"
+    zip_tree(plugin_zip, plugin_dir, "")
+    print(f"Created: {plugin_zip}")
 
 
 if __name__ == "__main__":
