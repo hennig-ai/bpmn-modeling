@@ -1,0 +1,9 @@
+{
+  "name": "bpmn-tools",
+  "version": "5.0.0",
+  "description": "Create, modify and validate BPMN process models as Markdown tables (bpmn-modeling), and export them to BPMN 2.0 XML with automatic layout (bpmn-md-to-xml).",
+  "author": {
+    "name": "Lars Hennig"
+  },
+  "license": "MIT"
+}

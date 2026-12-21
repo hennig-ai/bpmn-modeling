@@ -6,10 +6,12 @@ Usage:
 The tag is ``v<version>``. The script pushes ``main`` and the tag to the
 private repository (``origin``) and to the public repository (``public``).
 The tag push to the public repository starts the GitHub workflow
-``release.yml`` there, which builds ``bpmn-modeling-skill.zip`` and
-publishes it as a GitHub Release.
+``release.yml`` there, which builds the skill ZIPs and the plugin ZIP and
+publishes them as a GitHub Release.
 
 Preconditions, each checked before anything is changed:
+    - pyproject.toml, .claude-plugin/plugin.json and every skills/*/SKILL.md
+      carry the same version
     - the current branch is ``main``
     - the working tree is clean
     - the tag does not exist yet, neither locally nor on a remote
@@ -19,29 +21,20 @@ Requirements:
 """
 
 import subprocess
-import tomllib
+import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import List
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from basic_framework.proc_frame import log_and_raise
 
-REPO_ROOT: Path = Path(__file__).resolve().parent.parent
-PYPROJECT: Path = REPO_ROOT / "pyproject.toml"
+from project_metadata import REPO_ROOT, check_versions
+
 TAG_PREFIX: str = "v"
 RELEASE_BRANCH: str = "main"
 REMOTES: List[str] = ["origin", "public"]
 PUBLIC_RELEASES_URL: str = "https://github.com/hennig-ai/bpmn-modeling/releases/tag/"
-
-
-def read_version() -> str:
-    """Reads [project].version from pyproject.toml."""
-    with PYPROJECT.open("rb") as file:
-        data: Dict[str, Any] = tomllib.load(file)
-
-    if "project" not in data or "version" not in data["project"]:
-        log_and_raise(ValueError(f"[project].version missing in {PYPROJECT}"))
-    version: str = data["project"]["version"]
-    return version
 
 
 def git(args: List[str]) -> str:
@@ -71,7 +64,7 @@ def check_preconditions(tag: str) -> None:
 
 
 def main() -> None:
-    version: str = read_version()
+    version: str = check_versions()
     tag: str = f"{TAG_PREFIX}{version}"
     print(f"Version : {version}")
     print(f"Tag     : {tag}")

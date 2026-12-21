@@ -3,8 +3,10 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
-dist/
-build/
+# Anchored to the repo root: vendor/node_modules/*/dist/ holds the vendored
+# JavaScript of bpmn-md-to-xml and must stay tracked.
+/dist/
+/build/
 *.egg
 
 # Virtual environments
@@ -27,7 +29,7 @@ docs/internal/
 
 # Build artifacts
 *.whl
-bpmn-modeling-skill.zip
+*-skill.zip
 
 # Claude Code
 .claude/settings.json

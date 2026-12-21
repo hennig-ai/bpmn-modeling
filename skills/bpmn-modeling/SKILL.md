@@ -6,7 +6,7 @@ description: >
   to validate/check a BPMN model. Do NOT trigger for general process descriptions
   without BPMN context or other model types.
 metadata:
-  version: "4.0.0"
+  version: "5.0.0"
 ---
 
 # BPMN Modeling — Skill
