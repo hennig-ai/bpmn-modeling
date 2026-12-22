@@ -3,7 +3,7 @@ name = "bpmn-tools"
 # One version for the plugin and both skills. tools/build_skill_zip.py and
 # tools/release.py abort unless .claude-plugin/plugin.json and every
 # skills/*/SKILL.md (metadata.version) carry the same value.
-version = "5.1.0"
+version = "5.2.0"
 description = "BPMN tools: modeling skill and Markdown-to-XML converter, delivered as agent skills and as a plugin"
 requires-python = ">=3.10"
 dependencies = [

@@ -22,6 +22,7 @@ SEQ-003 ueberhaupt etwas aussagen.
 | rule_id | level | element_type | subtype | where_clause | assertion | description | message_template | spec_reference | spec_verified | personal |
 |---------|-------|-------------|---------|-------------|-----------|-------------|-----------------|----------------|---------------|----------|
 | ELM-001 | basic | bpmn_element | | element_type NOT IN (pool, message_flow) | ASSERT PROCESS_OF(self) != null | Jedes Element ausser Pool und Message Flow gehoert zu einem Prozess und braucht dafuer eine Zeile in process_element. Ohne sie hat es keinen Container, erscheint in keinem Diagramm und ist fuer jede container-bezogene Pruefung unsichtbar. | Element {element_id} belongs to no process (no process_element row) | Schema v4.1, Validation Rule 9 | no | |
+| ELM-002 | basic | bpmn_element | | element_type NOT IN (text_annotation) | ASSERT name != null AND name != "" | Jedes Element ausser einer Text Annotation traegt einen Namen. Der Name dient dem menschlichen Leser, unabhaengig davon, ob er im Diagramm erscheint. Text Annotations sind ausgenommen: BPMN 2.0 kennt fuer sie keinen Namen, ihr Inhalt steht in `text` (siehe TAN-001, TAN-002). | Element {element_id} has no name | Schema-Konvention (bpmn-schema.md, Validation Rule 12) | no | |
 
 ---
 
@@ -45,12 +46,23 @@ andere Richtung — dass ein Message Flow bzw. ein Pool *keine* `process_element
 Zusammen mit ELM-001 ist Validierungsregel 9 in beide Richtungen vollzogen. Alle drei Regeln
 stehen aus demselben Grund auf `basic`.
 
-**Warum es keine Regel zum Elementnamen gibt.** Jedes Element traegt einen Namen — das steht
-als Spalten-Constraint `NOT NULL` an `bpmn_element.name` im Schema und braucht deshalb keine
-Regelzeile. Die Belegungspflicht setzt die Constraint-Validierung durch, und zwar auch gegen
-den Platzhalter `##!empty!##`, der als NULL gilt. Eindeutig muss der Name dagegen **nicht**
-sein: Die BPMN-2.0-Spezifikation fordert Eindeutigkeit nur fuer IDs, nicht fuer Namen — zwei
-Tasks duerfen gleich heissen. Das Schema traegt an `name` daher kein `UNIQUE` mehr.
+**Warum die Namenspflicht eine Regel ist (ELM-002).** Bis Version 5.1 stand sie als
+Spalten-Constraint `NOT NULL` an `bpmn_element.name` im Schema. Ein Constraint wird beim Laden
+geprueft, vor jeder Regel und unabhaengig von der Stufe — er steht damit ausserhalb des
+Stufensystems. Das liess genau eine Ausnahme nicht zu, die der Katalog braucht: Eine Text
+Annotation hat in BPMN 2.0 keinen Namen, und [TAN-002](text_annotation.md) verlangt ab
+`best_practice`, dass er leer bleibt. Mit dem Constraint scheiterte deshalb jedes Modell mit
+einer Text Annotation an `best_practice` — mit Namen an TAN-002, ohne Namen am Constraint.
+
+Die Namenspflicht ist keine Vorgabe der Spezifikation, sondern eine Konvention dieses Modells
+(der Name dient dem Leser, siehe Validierungsregel 12 im Schema). Sie steht deshalb wie ELM-001
+auf `basic`. Abgeschwaecht wird nichts: `basic` laeuft in jeder Stufe mit, und `name != ""`
+erfasst auch den Platzhalter `##!empty!##`, der beim Einlesen als leer gilt. Der Filter nimmt
+genau die Text Annotation aus; ihr Inhalt gehoert in `text_annotation.text` (TAN-001).
+
+Eindeutig muss der Name **nicht** sein: Die BPMN-2.0-Spezifikation fordert Eindeutigkeit nur
+fuer IDs, nicht fuer Namen — zwei Tasks duerfen gleich heissen. Das Schema traegt an `name`
+daher kein `UNIQUE`.
 
 **Was sich hier nicht ausdruecken laesst: „genau eine" Zeile.** Die Regelsprache kann
 `process_element` nicht zaehlen, und der Navigator liefert bei mehreren Zeilen still die

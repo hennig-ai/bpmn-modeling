@@ -48,7 +48,7 @@
 | 027 | Management | Management lane | lane |
 | 028 | Invoice Document | Invoice data object | data_object |
 | 029 | Invoice Archive | Storage for processed invoices | data_store |
-| 030 | Processing Note | Important processing information | text_annotation |
+| 030 |  | Important processing information | text_annotation |
 | 031 | Invoice Input | Input invoice data | data_input |
 | 032 | Processed Invoice | Output processed invoice | data_output |
 | 033 | Input Association | Associates input with review task | data_association |
