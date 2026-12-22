@@ -26,7 +26,7 @@ The skills follow the open [Agent Skills](https://agentskills.io) standard and w
 - **Markdown to XML conversion** via `export_bpmn_xml.py`, after validating the model with the same rules as `bpmn-modeling`
 - **Auto-layout**, including pools, lanes and message flows
 - **Collision-free edge routing** when Node.js is available, see below
-- **Live visualization** by loading `.bpmn` files into bpmn.io in the browser
+- **Live visualization** by uploading `.bpmn` files to bpmn.io in the browser, see below
 
 ## Installation
 
@@ -95,6 +95,12 @@ When **Node.js >= 22.12** is on the PATH, the export instead uses [bpmn-auto-lay
 
 Use `--layout=node` to require the better layouter, or `--layout=python` to force the built-in one. See the skill's `SKILL.md` for details.
 
+## Visualization
+
+To show a model, `bpmn-md-to-xml` opens [demo.bpmn.io](https://demo.bpmn.io) in the browser and uploads the `.bpmn` file from disk. The XML does not pass through the agent's own output, so even large models appear within seconds. This needs the Claude in Chrome browser tools.
+
+Without them the skill does not improvise: it names the path of the `.bpmn` file, and you open it in bpmn.io yourself via "Open". Both skills are instructed never to draw a BPMN diagram on their own (Mermaid, SVG, HTML or similar).
+
 ## Usage
 
 Trigger the skills with BPMN-specific requests, e.g.:
@@ -103,6 +109,7 @@ Trigger the skills with BPMN-specific requests, e.g.:
 - "Add an Exclusive Gateway to the model"
 - "Validate the BPMN model including best practices"
 - "Convert the BPMN model to XML"
+- "Show me the model as a diagram"
 - "Visualize the .bpmn file in bpmn.io"
 
 ## Development

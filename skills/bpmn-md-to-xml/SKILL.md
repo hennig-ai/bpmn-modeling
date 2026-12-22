@@ -1,17 +1,24 @@
 ---
 name: bpmn-md-to-xml
 description: >
-  Convert BPMN markdown tables to BPMN 2.0 XML (.bpmn) and/or visualize .bpmn files live in bpmn.io. TRIGGER when: user wants to convert/export a BPMN markdown model to XML, or visualize/display/render a .bpmn file in the browser.
+  Convert BPMN markdown tables to BPMN 2.0 XML (.bpmn), and show BPMN models as diagrams by uploading the .bpmn files to bpmn.io in the browser. TRIGGER when: user wants to convert/export a BPMN markdown model to XML, or wants to see, show, display, visualize, render or draw a BPMN model, process or diagram — from a markdown model or from a .bpmn file. Always use this skill to show a BPMN diagram; never draw one yourself.
 metadata:
-  version: "5.0.0"
+  version: "5.1.0"
 ---
 
 # BPMN MD to XML & Visualizer
 
-Two independent capabilities that can be used separately or together:
+Two capabilities that can be used separately or together:
 
 - **Part A — Conversion**: BPMN markdown tables → BPMN 2.0 XML (.bpmn files)
-- **Part B — Visualization**: Open a .bpmn file in bpmn.io in the browser
+- **Part B — Visualization**: Upload a .bpmn file to bpmn.io in the browser
+
+To show a model that exists only as markdown, run Part A first, then Part B with the
+files it wrote.
+
+**Part B is the only permitted way to show a BPMN model as a diagram.** Never draw a
+BPMN diagram yourself — no Mermaid, no ASCII art, no SVG, no HTML or canvas page, no
+artifact, no generated image — not as a quick preview, and not when Part B fails.
 
 ---
 
@@ -47,6 +54,8 @@ If the script errors, check that:
 
 List the generated `.bpmn` files to the user, and pass on the `Layout:` line the
 script prints — it names the layouter that produced the diagrams.
+
+If the user wants to see the model, continue with Part B.
 
 ---
 
@@ -112,40 +121,76 @@ caption at all. Its caption mirrors the message flow's name and nothing else.
 
 ## Part B — Visualization (.bpmn → bpmn.io)
 
+The `.bpmn` file goes to bpmn.io **by upload, straight from disk**. Never pass its
+content through your own output: do not read the file in order to paste the XML into a
+script, a JavaScript call or any other tool call. Writing out the XML takes minutes for
+a large model and can introduce copying errors; the upload takes a second.
+
 ### Prerequisites
 
-- A `.bpmn` file exists (either from Part A or provided by the user)
+- One or more `.bpmn` files, either from Part A or provided by the user
+- The Claude in Chrome browser tools: `navigate`, `find`, `file_upload`, and `computer`
+  for the screenshot. Without them, see "When the upload is not possible".
+
+### Which file to show
+
+bpmn.io shows one diagram at a time.
+
+- If the user named a process or a file, show that one.
+- Otherwise show the first file in the order the export listed them (the lowest
+  number), and name the other files so the user can ask for them.
 
 ### Workflow
 
-#### Step 1 — Read the .bpmn file
+#### Step 1 — Open bpmn.io
 
-Read the content of the `.bpmn` file.
+Navigate to `https://demo.bpmn.io`. If a cookie banner appears, decline the
+non-essential cookies or close the banner.
 
-#### Step 2 — Open bpmn.io and load the diagram
+#### Step 2 — Find the file input
 
-Use the browser tools:
+Use `find` to locate the page's file input (`input type=file`). It is hidden, but `find`
+returns a reference to it. If nothing is found right after loading, wait 1–2 seconds and
+search again.
 
-1. Navigate to `https://demo.bpmn.io`
-2. Wait for the page to load (title should be "BPMN Editor | bpmn-js modeler Demo")
-3. Close the cookie banner if present — click the "Nicht wesentliche Cookies ablehnen"
-   button or the x icon
-4. Inject the XML via JavaScript:
+Do NOT click the "Open" link or the folder icon: they open the operating system's file
+dialog, which you cannot see or operate.
 
-```javascript
-const modeler = window.bpmnio.modeler;
-modeler.importXML(bpmnXML).then(() => {
-  modeler.get('canvas').zoom('fit-viewport');
-}).catch(err => console.error('BPMN import error:', err));
-```
+#### Step 3 — Upload the file
 
-Where `bpmnXML` is the string content of the `.bpmn` file.
+Call `file_upload` with the absolute path of the `.bpmn` file and the reference from
+Step 2. bpmn.io loads and draws the diagram at once.
 
-> **Note on IDs**: XML `id` attributes must start with a letter or underscore —
-> numeric IDs like `001` are invalid XML and cause silent import failures in bpmn.io.
-> The export script handles this automatically.
+To show another file of the same export, call `file_upload` again with the same
+reference. The page does not need to be reloaded.
 
-5. Take a screenshot to confirm the diagram loaded correctly
+#### Step 4 — Check the result
+
+Take a screenshot and confirm that the diagram is visible.
+
+If bpmn.io shows the notice "Diagram may not render correctly due to import warnings",
+tell the user that bpmn.io reported import warnings for this file and that the diagram
+may be incomplete or misplaced. Do not leave this out.
+
+Judge this from the screenshot only. The page always contains that notice in hidden
+form, so `find` or `read_page` report it even when there are no warnings.
+
+#### Step 5 — Report
+
+Tell the user which file is shown in bpmn.io, and list the other files of the export,
+if any.
+
+### When the upload is not possible
+
+This applies when the Claude in Chrome tools are not available, when `file_upload`
+rejects the path, or when no file input can be found on the page. Then stop. Do not
+switch to another way of showing the diagram — no JavaScript import, no drawing of your
+own. Tell the user instead:
+
+- the absolute path of each `.bpmn` file
+- how to open it themselves: open `https://demo.bpmn.io`, click "Open" and choose the
+  file, or drag the file onto the page
+- in one sentence, what failed
 
 ---
 
@@ -154,5 +199,6 @@ Where `bpmnXML` is the string content of the `.bpmn` file.
 **Cookie banner**: If bpmn.io shows a cookie consent dialog in a different language,
 look for any "reject" / "decline" / "ablehnen" button, or simply close the x.
 
-**If `window.bpmnio` is undefined**: The page may not have finished loading. Wait 1-2
-seconds and retry.
+**XML ids**: XML `id` attributes must start with a letter or underscore — numeric ids
+like `001` are invalid XML and make bpmn.io fail silently. The export script handles
+this; keep it in mind for `.bpmn` files from other sources.
