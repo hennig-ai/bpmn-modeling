@@ -6,7 +6,7 @@ description: >
   to validate/check a BPMN model. Do NOT trigger for general process descriptions
   without BPMN context or other model types.
 metadata:
-  version: "5.0.0"
+  version: "5.1.0"
 ---
 
 # BPMN Modeling — Skill
@@ -314,6 +314,14 @@ When validation reports errors:
 - Never suppress or ignore validation errors
 - Never skip validation to save time — it is a mandatory quality gate
 - If validation fails repeatedly on the same error, do not loop indefinitely — present the issue to the user after 2 failed repair attempts
+
+---
+
+## Visualization
+
+Whenever the user asks to see, show, display, visualize or draw a BPMN model, use the `bpmn-md-to-xml` skill: it exports the model to `.bpmn` files and uploads them to bpmn.io in the browser.
+
+Never draw a BPMN diagram yourself — no Mermaid, no ASCII art, no SVG, no HTML or canvas page, no artifact, no generated image — not even as a quick preview. If the `bpmn-md-to-xml` skill is not available, tell the user so instead of drawing the diagram.
 
 ---
 
