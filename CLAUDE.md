@@ -46,6 +46,8 @@ There is **no test suite or linter config**. Verification is the round trip abov
 - `bpmn-modeling` uses its own `references/`.
 - `bpmn-md-to-xml` has **no `references/` in the repository**. It uses `<skill>/references/` if present (release ZIP, copied in by the build) and otherwise `skills/bpmn-modeling/references/` next to it. The build aborts if someone creates a `references/` in the converter's repository folder.
 
+**Id width of models:** new models use four-digit ids (`0001`), models from before 5.3 three (`001`); an existing model keeps its width forever and writes numbers that need more digits in full (`1000`). Rule 4 in [skills/bpmn-modeling/SKILL.md](skills/bpmn-modeling/SKILL.md) is the source. Ids are compared as text everywhere (bpmn_lib's database, the converter's XML ids), so a reference must match its target character for character. Only an id passed to the navigator as `int` is padded — to the model's width, determined by bpmn_lib ≥ 5.1.0 from its shortest primary key. The reference example is four-digit.
+
 **Libraries** (`bpmn_lib`, `basic_framework`) are pinned exactly in [pyproject.toml](pyproject.toml). In the release ZIPs they sit unpacked in `<skill>/lib/`, which both entry scripts put first on `sys.path`. In the repository there is no `lib/`; the libraries come from the active venv.
 
 **Version:** one version for the plugin and both skills. `pyproject.toml`, [.claude-plugin/plugin.json](.claude-plugin/plugin.json) and `metadata.version` in both `SKILL.md` must match — [tools/project_metadata.py](tools/project_metadata.py) checks this for build and release. At runtime each script reads the version from its own `SKILL.md`, because `pyproject.toml` is not part of a skill folder.

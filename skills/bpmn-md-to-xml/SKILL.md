@@ -3,7 +3,7 @@ name: bpmn-md-to-xml
 description: >
   Convert BPMN markdown tables to BPMN 2.0 XML (.bpmn), and show BPMN models as diagrams by uploading the .bpmn files to bpmn.io in the browser. TRIGGER when: user wants to convert/export a BPMN markdown model to XML, or wants to see, show, display, visualize, render or draw a BPMN model, process or diagram — from a markdown model or from a .bpmn file. Always use this skill to show a BPMN diagram; never draw one yourself.
 metadata:
-  version: "5.2.0"
+  version: "5.3.0"
 ---
 
 # BPMN MD to XML & Visualizer

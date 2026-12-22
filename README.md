@@ -87,6 +87,10 @@ python scripts/validate_bpmn.py <data_file> [validation_level]
 
 `export_bpmn_xml.py` always validates with `spec_v2` before it writes anything.
 
+## Id format
+
+Every row of a model has an integer id written with leading zeros. **New models use four digits** (`0001`, `0002`, …). Models created before version 5.3 use three digits (`001`) and keep them: `bpmn-modeling` never rewrites the ids of an existing model, and adds new rows in the width the model already has. A number that needs more digits is written out in full, so a three-digit model continues with `1000` after `999`. Validation and export handle every width, also mixed ones; references must be written exactly like the id they point to. Files and XML ids of an export carry the id as it is (`0001_Invoice_Collaboration.bpmn`, `Element_0001`).
+
 ## Diagram layout
 
 `bpmn-md-to-xml` lays out every diagram on its own. A built-in layouter written in Python always works and needs nothing but Python. It has one weakness: it does not detect collisions, so edges can cross through elements.
