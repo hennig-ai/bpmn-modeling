@@ -52,7 +52,7 @@
 | 0031 | Invoice Input | Input invoice data | data_input |
 | 0032 | Processed Invoice | Output processed invoice | data_output |
 | 0033 | Input Association | Associates input with review task | data_association |
-| 0034 | Output Association | Associates output with process | data_association |
+| 0034 | Output Association | Associates output with rule application | data_association |
 | 0035 | Note Association | Links annotation to gateway | association |
 | 0036 | Status Update | Message flow for status | message_flow |
 | 0037 | Timeout Timer | Timer for process timeout | event |
@@ -287,4 +287,4 @@
 | data_association_id | bpmn_element_id | source_bpmn_element_id | target_bpmn_element_id | transformation_expression | assignment_expression |
 |--------------------|-----------------|------------------------|------------------------|---------------------------|----------------------|
 | 0001 | 0033 | 0031 | 0003 | ##!empty!## | ${invoice = input} |
-| 0002 | 0034 | 0011 | 0032 | ##!empty!## | ${output = processedInvoice} |
+| 0002 | 0034 | 0008 | 0032 | ##!empty!## | ${output = processedInvoice} |

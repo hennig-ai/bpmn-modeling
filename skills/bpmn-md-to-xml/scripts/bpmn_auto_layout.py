@@ -75,12 +75,21 @@ GATEWAY_TAGS: frozenset[str] = frozenset({
     "eventBasedGateway", "complexGateway",
 })
 
-# Tags to skip during element parsing (not layout-relevant).
-# Data elements carry no sequence flow, so _assign_layers would treat them as start
-# nodes and place task-sized boxes on layer 0.
-SKIP_TAGS: frozenset[str] = frozenset({
-    "dataObject", "dataObjectReference", "dataStoreReference", "laneSet",
-})
+# Data elements with a shape of their own. Like a text annotation they carry no
+# sequence flow; they inherit column and lane from the element they are connected to.
+DATA_OBJECT_TAG: str = "dataObjectReference"
+DATA_STORE_TAG: str = "dataStoreReference"
+DATA_TAGS: frozenset[str] = frozenset({DATA_OBJECT_TAG, DATA_STORE_TAG})
+DATA_OBJECT_W: int = 36
+DATA_OBJECT_H: int = 50
+DATA_STORE_SIZE: int = 50
+
+DATA_INPUT_ASSOCIATION_TAG: str = "dataInputAssociation"
+DATA_OUTPUT_ASSOCIATION_TAG: str = "dataOutputAssociation"
+
+# Tags without a shape of their own. A <bpmn:dataObject> is drawn only through a
+# dataObjectReference; the laneSet is drawn from the lane infos.
+SKIP_TAGS: frozenset[str] = frozenset({"dataObject", "laneSet"})
 
 
 @dataclass
@@ -105,9 +114,10 @@ class LaneLayoutInfo:
 class ParsedProcess:
     """Everything the layout needs to read from one <bpmn:process> element.
 
-    Text annotations stay in `elements` because they are drawn like any other shape;
-    `annotation_ids` marks them so they can inherit position and lane from the
-    element they annotate instead of being laid out as flow nodes.
+    Text annotations and data elements stay in `elements` because they are drawn
+    like any other shape; `annotation_ids` and `data_ids` mark them so they can
+    inherit position and lane from the element they are connected to instead of
+    being laid out as flow nodes.
     """
 
     elements: dict[str, dict[str, str | int]]
@@ -115,6 +125,10 @@ class ParsedProcess:
     attachments: dict[str, str]
     associations: list[dict[str, str]] = field(default_factory=list)
     annotation_ids: set[str] = field(default_factory=set)
+    # source/target in reading direction: data element -> activity for an input,
+    # activity -> data element for an output.
+    data_associations: list[dict[str, str]] = field(default_factory=list)
+    data_ids: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -198,6 +212,8 @@ class BpmnAutoLayout:
         attachments: dict[str, str] = {}
         associations: list[dict[str, str]] = []
         annotation_ids: set[str] = set()
+        data_associations: list[dict[str, str]] = []
+        data_ids: set[str] = set()
 
         for child in process_elem:
             tag: str = child.tag.replace(f"{{{BPMN_NS}}}", "")
@@ -238,12 +254,16 @@ class BpmnAutoLayout:
             if tag in SKIP_TAGS:
                 continue
 
+            data_associations.extend(self._parse_data_associations(child, elem_id))
+
             w: int
             h: int
             if tag == ANNOTATION_TAG:
                 annotation_ids.add(elem_id)
                 w, h = self._get_annotation_size(child)
             else:
+                if tag in DATA_TAGS:
+                    data_ids.add(elem_id)
                 w, h = self._get_element_size(tag)
             elements[elem_id] = {"tag": tag, "w": w, "h": h}
 
@@ -253,7 +273,52 @@ class BpmnAutoLayout:
             attachments=attachments,
             associations=associations,
             annotation_ids=annotation_ids,
+            data_associations=data_associations,
+            data_ids=data_ids,
         )
+
+    def _parse_data_associations(
+        self, carrier: ET.Element, carrier_id: str,
+    ) -> list[dict[str, str]]:
+        """Read the data associations an activity or event carries as children.
+
+        Args:
+            carrier: The activity or event element.
+            carrier_id: Its id attribute.
+
+        Returns:
+            One entry per association with id, source and target in reading
+            direction (data element -> carrier for an input, the reverse for an output).
+        """
+        result: list[dict[str, str]] = []
+        for child in carrier:
+            tag: str = child.tag.replace(f"{{{BPMN_NS}}}", "")
+            if tag not in (DATA_INPUT_ASSOCIATION_TAG, DATA_OUTPUT_ASSOCIATION_TAG):
+                continue
+
+            # The exporter writes the id of every data association; without one the
+            # edge could not reference it, so a missing id is an exporter defect.
+            association_id: str | None = child.get("id")
+            if association_id is None:
+                log_and_raise(ValueError(
+                    f"{tag} of '{carrier_id}' has no id; its edge cannot reference it"
+                ))
+
+            is_input: bool = tag == DATA_INPUT_ASSOCIATION_TAG
+            ref_tag: str = "sourceRef" if is_input else "targetRef"
+            ref_elem: ET.Element | None = child.find(f"{{{BPMN_NS}}}{ref_tag}")
+            if ref_elem is None or ref_elem.text is None or ref_elem.text.strip() == "":
+                log_and_raise(ValueError(
+                    f"{tag} '{association_id}' of '{carrier_id}' has no {ref_tag}"
+                ))
+            data_id: str = ref_elem.text.strip()
+
+            if is_input:
+                result.append({"id": str(association_id), "source": data_id, "target": carrier_id})
+            else:
+                result.append({"id": str(association_id), "source": carrier_id, "target": data_id})
+
+        return result
 
     def _get_annotation_size(self, annotation_elem: ET.Element) -> tuple[int, int]:
         """Return (width, height) for a text annotation, sized to its text.
@@ -275,21 +340,21 @@ class BpmnAutoLayout:
         )
         return (ANNOTATION_W, height)
 
-    def _resolve_annotation_anchors(
+    def _resolve_artifact_anchors(
         self, parsed: ParsedProcess,
     ) -> dict[str, str]:
-        """Map each text annotation to the element it annotates.
+        """Map each text annotation and data element to the element it belongs to.
 
-        The annotation then inherits that element's layer and lane. Without an
-        anchor it stays unassigned and is placed in the band below the lanes.
+        The artifact then inherits that element's layer and lane. Without an anchor
+        it stays unassigned and is placed in the band below the lanes.
 
         Args:
             parsed: The parsed process.
 
         Returns:
-            Map of annotation id to anchor element id.
+            Map of artifact id to anchor element id.
         """
-        anchors: dict[str, str] = {}
+        anchors: dict[str, str] = self._resolve_data_anchors(parsed)
         for association in parsed.associations:
             source: str = association["source"]
             target: str = association["target"]
@@ -307,6 +372,44 @@ class BpmnAutoLayout:
             # which case this process cannot position the annotation next to it.
             if anchor_id in parsed.elements:
                 anchors[annotation_id] = anchor_id
+
+        return anchors
+
+    def _resolve_data_anchors(self, parsed: ParsedProcess) -> dict[str, str]:
+        """Map each data element to the first activity or event reading or writing it.
+
+        Args:
+            parsed: The parsed process.
+
+        Returns:
+            Map of data element id to anchor element id.
+        """
+        anchors: dict[str, str] = {}
+        for data_association in parsed.data_associations:
+            source: str = data_association["source"]
+            target: str = data_association["target"]
+
+            data_id: str
+            anchor_id: str
+            if source in parsed.data_ids:
+                data_id, anchor_id = source, target
+            elif target in parsed.data_ids:
+                data_id, anchor_id = target, source
+            else:
+                continue
+
+            # The first connection decides; a data element shared by several
+            # activities sits next to the earliest one in document order.
+            if data_id in anchors:
+                continue
+
+            # A boundary event is moved onto its host's border after the layout, so
+            # its own layer says nothing about where it ends up. The host does.
+            if anchor_id in parsed.attachments:
+                anchor_id = parsed.attachments[anchor_id]
+
+            if anchor_id in parsed.elements:
+                anchors[data_id] = anchor_id
 
         return anchors
 
@@ -335,7 +438,7 @@ class BpmnAutoLayout:
         lane_bounds: list[tuple[float, float, float, float]] | None = None
         pool_bounds: tuple[float, float, float, float] | None = None
 
-        anchors: dict[str, str] = self._resolve_annotation_anchors(parsed)
+        anchors: dict[str, str] = self._resolve_artifact_anchors(parsed)
 
         if lane_infos is not None and len(lane_infos) > 0:
             positions, lane_bounds, pool_bounds = self._compute_positions_with_lanes(
@@ -441,6 +544,9 @@ class BpmnAutoLayout:
             self._add_edges(plane, elements, shifted_positions, parsed.flows)
             self._add_association_edges(
                 plane, elements, shifted_positions, parsed.associations,
+            )
+            self._add_association_edges(
+                plane, elements, shifted_positions, parsed.data_associations,
             )
 
             all_elements.update(elements)
@@ -584,6 +690,10 @@ class BpmnAutoLayout:
             return (EVENT_SIZE, EVENT_SIZE)
         if tag in GATEWAY_TAGS:
             return (GATEWAY_SIZE, GATEWAY_SIZE)
+        if tag == DATA_OBJECT_TAG:
+            return (DATA_OBJECT_W, DATA_OBJECT_H)
+        if tag == DATA_STORE_TAG:
+            return (DATA_STORE_SIZE, DATA_STORE_SIZE)
         return (TASK_W, TASK_H)
 
     def _assign_layers(
@@ -645,11 +755,12 @@ class BpmnAutoLayout:
                 max_layer += 1
                 layers[eid] = max_layer
 
-        # An annotation carries no sequence flow and would otherwise be treated as a
-        # start node on layer 0. It belongs into the column of the element it annotates.
-        for annotation_id, anchor_id in anchors.items():
-            if annotation_id in layers and anchor_id in layers:
-                layers[annotation_id] = layers[anchor_id]
+        # An annotation or data element carries no sequence flow and would otherwise
+        # be treated as a start node on layer 0. It belongs into the column of the
+        # element it is connected to.
+        for artifact_id, anchor_id in anchors.items():
+            if artifact_id in layers and anchor_id in layers:
+                layers[artifact_id] = layers[anchor_id]
 
         return layers
 
@@ -800,15 +911,15 @@ class BpmnAutoLayout:
         for lane in lane_infos:
             lane_element_sets.append(set(lane.element_xml_ids) & set(elements.keys()))
 
-        # A text annotation is an artifact, not a flow node, so <bpmn:flowNodeRef>
+        # A text annotation or data element is not a flow node, so <bpmn:flowNodeRef>
         # must not list it and lane.element_xml_ids never will. It still belongs into
-        # the lane of the element it annotates.
-        for annotation_id, anchor_id in anchors.items():
-            if annotation_id not in elements:
+        # the lane of the element it is connected to.
+        for artifact_id, anchor_id in anchors.items():
+            if artifact_id not in elements:
                 continue
             for lane_elems in lane_element_sets:
                 if anchor_id in lane_elems:
-                    lane_elems.add(annotation_id)
+                    lane_elems.add(artifact_id)
                     break
 
         all_assigned: set[str] = set()
@@ -990,6 +1101,9 @@ class BpmnAutoLayout:
         self._add_association_edges(
             plane, parsed.elements, positions, parsed.associations,
         )
+        self._add_association_edges(
+            plane, parsed.elements, positions, parsed.data_associations,
+        )
 
     def _add_horizontal_shape(
         self,
@@ -1048,8 +1162,9 @@ class BpmnAutoLayout:
             bounds.set("width", str(w))
             bounds.set("height", str(h))
 
-            # Label below shape for events and gateways (task labels are inside)
-            if tag in EVENT_TAGS or tag in GATEWAY_TAGS:
+            # Label below shape for events, gateways and data elements (task labels
+            # are inside)
+            if tag in EVENT_TAGS or tag in GATEWAY_TAGS or tag in DATA_TAGS:
                 label: ET.Element = ET.SubElement(shape, f"{{{BPMNDI_NS}}}BPMNLabel")
                 label_x: float = (x - 10) if w < 40 else x
                 label_w: int = 80 if w < 40 else w
@@ -1108,10 +1223,11 @@ class BpmnAutoLayout:
         positions: dict[str, tuple[float, float]],
         associations: list[dict[str, str]],
     ) -> None:
-        """Add BPMNEdge elements for associations (artifact to element).
+        """Add BPMNEdge elements for associations and data associations.
 
-        Without an edge bpmn.io does not draw the association at all, leaving the
-        text annotation floating unconnected.
+        Without an edge bpmn.io does not draw the connection at all, leaving the
+        text annotation or data element floating unconnected. Waypoints run from
+        source to target, so a data association's arrow points in reading direction.
 
         Args:
             plane: The BPMNPlane to add the edges to.

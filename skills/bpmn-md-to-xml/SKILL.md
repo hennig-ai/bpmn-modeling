@@ -71,6 +71,11 @@ and edge crossings from 39 to 12, with every element preserved.
 It is a JavaScript library and therefore needs Node.js. The library itself ships with
 this skill under `vendor/`, so the only question at runtime is whether `node` is on the
 PATH. The export detects this by itself; nothing needs to be installed or configured.
+All files of one export are laid out in a single Node.js run.
+
+Both layouters draw data objects and data stores together with their data
+associations. The built-in one places each data element in the column and lane of the
+first activity or event that reads or writes it.
 
 ```bash
 python scripts/export_bpmn_xml.py <input.md> <out> --layout=auto    # default

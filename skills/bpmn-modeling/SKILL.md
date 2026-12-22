@@ -237,6 +237,12 @@ There are no separate tables for `exclusive_gateway`, `parallel_gateway`, etc. T
 ❌ WRONG: a text annotation with a name in `bpmn_element.name`
 ✅ CORRECT: the text annotation's `name` stays empty and its content goes into `text_annotation.text` — BPMN 2.0 knows no name for a text annotation (rules TAN-001, TAN-002)
 
+❌ WRONG: a data association from an end event to a data object ("the process ends with the approved invoice")
+✅ CORRECT: the activity before the end event writes the data object — a throwing event (end, intermediate throw) only reads data, a catching event (start, intermediate catch, boundary) only writes data (rules EVT-001, EVT-002)
+
+❌ WRONG: a text annotation listed in `lane_element`
+✅ CORRECT: only flow nodes belong to a lane; a text annotation is drawn next to the element its association points to (rule TAN-010)
+
 ### 7. Data Integrity
 - Observe all constraints defined in the schema
 - Every element except a text annotation carries a name (rule ELM-002, level `basic`, so it applies at every validation level); names need not be unique — per the BPMN 2.0 spec only IDs are unique. This holds regardless of whether the name is drawn in the diagram — `##!empty!##` is not a name

@@ -41,7 +41,7 @@ There is **no test suite or linter config**. Verification is the round trip abov
 
 ## Shared foundations
 
-**Schema, hierarchy and rule catalogue exist once**, in [skills/bpmn-modeling/references/](skills/bpmn-modeling/references/): `bpmn-schema.md`, `bpmn-hierarchy.md`, `rules/*.md`. Both scripts hand a `references/` directory to `bpmn_lib.navigator.create_navigator()` as `skill_dir`, which reads these files from fixed names below it — they are **loaded at runtime**, not just documentation. Since bpmn_lib 4.1 the rule catalogue is executable: it is syntax-checked at load time and enforced at the requested `validation_level`, so a rule using a resolver the engine lacks aborts every validation and export (see the deactivated TAN-010 in `rules/text_annotation.md`).
+**Schema, hierarchy and rule catalogue exist once**, in [skills/bpmn-modeling/references/](skills/bpmn-modeling/references/): `bpmn-schema.md`, `bpmn-hierarchy.md`, `rules/*.md`. Both scripts hand a `references/` directory to `bpmn_lib.navigator.create_navigator()` as `skill_dir`, which reads these files from fixed names below it — they are **loaded at runtime**, not just documentation. Since bpmn_lib 4.1 the rule catalogue is executable: it is syntax-checked at load time and enforced at the requested `validation_level`, so a rule using a resolver the engine lacks aborts every validation and export. A rule waiting for a resolver therefore stays out of the table until bpmn_lib has it (TAN-010 waited for `LANE_OF` until bpmn_lib 5.2).
 
 - `bpmn-modeling` uses its own `references/`.
 - `bpmn-md-to-xml` has **no `references/` in the repository**. It uses `<skill>/references/` if present (release ZIP, copied in by the build) and otherwise `skills/bpmn-modeling/references/` next to it. The build aborts if someone creates a `references/` in the converter's repository folder.
@@ -69,7 +69,7 @@ markdown tables
 
 **Output granularity:** one `.bpmn` per *collaboration* (holding all its participants and message flows), plus one per process that no pool references. See `BpmnXmlExporter.export()`.
 
-**Two layouters, deliberately.** The Python one in `bpmn_auto_layout.py` always runs and always produces a complete DI, but cannot detect collisions. `NodeLayoutEngine` then optionally overwrites those coordinates using the vendored bpmn.io library, which routes edges around obstacles. The Python layout is the safety net — it is written to disk first, and the Node result replaces it only after passing `_verify_result()`.
+**Two layouters, deliberately.** The Python one in `bpmn_auto_layout.py` always runs and always produces a complete DI, but cannot detect collisions. `NodeLayoutEngine` then optionally overwrites those coordinates using the vendored bpmn.io library, which routes edges around obstacles. The Python layout is the safety net — it is written to disk first, and the Node result replaces it only after passing `_verify_result()`. All files of one export go through a single Node.js run (`scripts/node_layout_batch.mjs`, imported `layoutProcess`), and no file is replaced unless every result passed; starting Node once per file dominated the export time of multi-process models.
 
 ## Invariants worth knowing before editing the converter
 

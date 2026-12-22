@@ -27,8 +27,8 @@ TARGET_NAMESPACE: str = "http://bpmn.io/schema/bpmn"
 # element. Every cross-reference is built through _element_xml_id(), so a type
 # missing here would be referenced as "Element_<id>" while being emitted under its
 # own prefix - an IDREF that no importer can resolve.
-# data_input/data_output share the dataObject prefix because they are exported as
-# <bpmn:dataObjectReference>; see ELEMENT_TYPE_MAPPING for the reason.
+# data_object/data_input/data_output share one prefix because all three are exported
+# as <bpmn:dataObjectReference>; see ELEMENT_TYPE_MAPPING for the reasons.
 XML_ID_PREFIXES: dict[str, str] = {
     "data_object": "DataObject_",
     "data_input": "DataObject_",
@@ -39,6 +39,7 @@ XML_ID_PREFIXES: dict[str, str] = {
     "sequence_flow": "Flow_",
     "message_flow": "MessageFlow_",
     "association": "Association_",
+    "data_association": "DataAssociation_",
 }
 DEFAULT_XML_ID_PREFIX: str = "Element_"
 
@@ -155,6 +156,11 @@ class BpmnXmlExporter:
             root = self._build_standalone_process_xml(process_id, process_name, is_executable)
             written_files.append(self._write_file(root, output_dir, process_id, process_name))
 
+        # The layout written above is complete on its own. When Node.js is available,
+        # its coordinates are replaced by bpmn-auto-layout, which routes edges around
+        # obstacles instead of straight through them - in one Node.js run for all files.
+        self._node_layout.apply_all(written_files)
+
         return written_files
 
     def layout_announcement(self) -> str:
@@ -184,11 +190,6 @@ class BpmnXmlExporter:
         ET.indent(root)
         ET.ElementTree(root).write(str(file_path), encoding="UTF-8", xml_declaration=True)
         log_msg(f"Exported: {file_path}")
-
-        # The layout above is complete on its own. When Node.js is available, its
-        # coordinates are replaced by bpmn-auto-layout, which routes edges around
-        # obstacles instead of straight through them.
-        self._node_layout.apply(file_path)
         return file_path
 
     def _create_definitions_root(self, definitions_id: str) -> ET.Element:
@@ -779,23 +780,25 @@ class BpmnXmlExporter:
             xml_element: The activity or event XML element to add associations to.
             element_id: The carrier element's unique ID.
         """
-        data_inputs: list[str] | None = self._navigator.get_data_inputs(element_id)
-        if data_inputs is not None:
-            for data_input_id in data_inputs:
-                assoc: ET.Element = ET.SubElement(
-                    xml_element, f"{{{BPMN_NAMESPACE}}}dataInputAssociation"
-                )
-                source: ET.Element = ET.SubElement(assoc, f"{{{BPMN_NAMESPACE}}}sourceRef")
-                source.text = self._element_xml_id(data_input_id)
+        # Every association carries the id of its data_association row. Without an
+        # id no BPMNEdge can reference it: the built-in layouter could not draw it,
+        # and bpmn-auto-layout wrote bpmnElement="undefined", which bpmn.io reports
+        # as an unresolvable reference on import.
+        for input_info in self._navigator.get_data_input_associations(element_id):
+            assoc: ET.Element = ET.SubElement(
+                xml_element, f"{{{BPMN_NAMESPACE}}}dataInputAssociation"
+            )
+            assoc.set("id", self._element_xml_id(input_info.data_association_id))
+            source: ET.Element = ET.SubElement(assoc, f"{{{BPMN_NAMESPACE}}}sourceRef")
+            source.text = self._element_xml_id(input_info.data_element_id)
 
-        data_outputs: list[str] | None = self._navigator.get_data_outputs(element_id)
-        if data_outputs is not None:
-            for data_output_id in data_outputs:
-                assoc = ET.SubElement(
-                    xml_element, f"{{{BPMN_NAMESPACE}}}dataOutputAssociation"
-                )
-                target: ET.Element = ET.SubElement(assoc, f"{{{BPMN_NAMESPACE}}}targetRef")
-                target.text = self._element_xml_id(data_output_id)
+        for output_info in self._navigator.get_data_output_associations(element_id):
+            assoc = ET.SubElement(
+                xml_element, f"{{{BPMN_NAMESPACE}}}dataOutputAssociation"
+            )
+            assoc.set("id", self._element_xml_id(output_info.data_association_id))
+            target: ET.Element = ET.SubElement(assoc, f"{{{BPMN_NAMESPACE}}}targetRef")
+            target.text = self._element_xml_id(output_info.data_element_id)
 
     def _set_attached_to_ref(self, xml_element: ET.Element, element_id: str) -> None:
         """Set attachedToRef on a boundary event from its attachment column.
