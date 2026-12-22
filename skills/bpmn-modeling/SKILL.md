@@ -6,7 +6,7 @@ description: >
   to validate/check a BPMN model. Do NOT trigger for general process descriptions
   without BPMN context or other model types.
 metadata:
-  version: "5.2.0"
+  version: "5.3.0"
 ---
 
 # BPMN Modeling — Skill
@@ -135,11 +135,15 @@ Tables must be output in the following canonical order. Tables without data rows
 - The order of actually generated tables must follow the list above (Rule 2)
 
 ### 4. Primary Keys (PK)
-- Format: three-digit integers with leading zeros (e.g. `001`, `002`)
-- Exception: `bpmn_model_id` — format `YYYYMMDD_HHMM_SS_NNN` (e.g. `20251026_1730_56_001`)
+- Format: integers written with leading zeros to the **id width of the model**
+  - A new model uses four digits: `0001`, `0002`, …
+  - An existing model keeps the width its ids already have — older models use three digits (`001`). Never rewrite the ids of an existing model to another width
+  - A number that needs more digits than the width is written out in full, without leading zeros: `1000` in a three-digit model, `10000` in a four-digit one
+  - Every reference (FK) is written exactly like the id it points to: `0124` refers to `0124`, never to `124`
+- Exception: `bpmn_model_id` — format `YYYYMMDD_HHMM_SS_NNN` (e.g. `20251026_1730_56_001`); its suffix is not an id width
 - Unique within each table
-- For new entries: highest existing PK + 1
-- Existing PKs are NEVER changed
+- For new entries: highest existing PK + 1, written in the width of the model
+- Existing PKs are NEVER changed — neither their number nor their notation
 
 ### 5. Foreign Keys (FK) — Referential Integrity
 - FK values MUST exist in the referenced table
@@ -254,7 +258,7 @@ There are no separate tables for `exclusive_gateway`, `parallel_gateway`, etc. T
 1. Fully understand the business requirements — ask for clarification if anything is unclear
 2. Map BPMN concepts to database structures (reference: `references/bpmn-hierarchy.md`)
 3. Generate `bpmn_model_id` using the format `YYYYMMDD_HHMM_SS_001` (current date)
-4. Populate all tables top to bottom (canonical order, Rule 2)
+4. Populate all tables top to bottom (canonical order, Rule 2), with four-digit ids starting at `0001` (Rule 4)
 5. Output the complete model
 
 ### Mode B: Modification
@@ -262,7 +266,7 @@ There are no separate tables for `exclusive_gateway`, `parallel_gateway`, etc. T
 1. Analyze the existing model — capture all PKs, FKs, and relationships
 2. Clarify desired changes with the user if needed
 3. Modify only the affected tables
-4. New entries: PK = current maximum + 1
+4. New entries: PK = current maximum + 1, written in the id width the model already has (Rule 4) — a three-digit model stays three-digit
 5. Deleted elements: verify and clean up all dependent FK references
 6. Output the **complete** model (not just modified tables)
 
