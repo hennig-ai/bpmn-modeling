@@ -6,7 +6,7 @@ description: >
   to validate/check a BPMN model. Do NOT trigger for general process descriptions
   without BPMN context or other model types.
 metadata:
-  version: "5.1.0"
+  version: "5.2.0"
 ---
 
 # BPMN Modeling — Skill
@@ -230,9 +230,13 @@ There are no separate tables for `exclusive_gateway`, `parallel_gateway`, etc. T
 ❌ WRONG: a sequence flow whose source or target lies in another process, or is an artifact or data element
 ✅ CORRECT: sequence flows connect flow objects of one and the same process; across container boundaries only a message flow connects
 
+❌ WRONG: a text annotation with a name in `bpmn_element.name`
+✅ CORRECT: the text annotation's `name` stays empty and its content goes into `text_annotation.text` — BPMN 2.0 knows no name for a text annotation (rules TAN-001, TAN-002)
+
 ### 7. Data Integrity
 - Observe all constraints defined in the schema
-- Every element carries a name (`bpmn_element.name` is `NOT NULL`); names need not be unique — per the BPMN 2.0 spec only IDs are unique. This holds regardless of whether the name is drawn in the diagram — `##!empty!##` is not a name
+- Every element except a text annotation carries a name (rule ELM-002, level `basic`, so it applies at every validation level); names need not be unique — per the BPMN 2.0 spec only IDs are unique. This holds regardless of whether the name is drawn in the diagram — `##!empty!##` is not a name
+- A text annotation gets no name: its content goes into `text_annotation.text`. This satisfies every validation level, including TAN-002 at `best_practice`
 - A name is not a label: whether an element's name becomes visible in the diagram is decided per element type when exporting (see Validation Rule 12 in `references/bpmn-schema.md`). Never leave a name empty to keep the diagram clean
 - Use only values from defined value domains (see `references/bpmn-schema.md`)
 - Ensure inheritance relationships are consistent

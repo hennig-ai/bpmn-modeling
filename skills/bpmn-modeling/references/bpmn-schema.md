@@ -65,7 +65,7 @@
 | Column | Data Type | Description | Constraints | References |
 |--------|-----------|-------------|------------|------------|
 | bpmn_element_id | INTEGER | Unique identifier for the element | PK, AUTO_INCREMENT | |
-| name | VARCHAR(255) | Name of the element | NOT NULL | |
+| name | VARCHAR(255) | Name of the element | | |
 | documentation | TEXT | Textual documentation or description of the element | | |
 | element_type | VARCHAR(50) | Discriminator indicating the type of element | NOT NULL | |
 
@@ -73,7 +73,9 @@
 
 **NOTE**: The values "activity" and "task" are NOT valid element_type values. Always use the most specific subtype (e.g. "user_task" instead of "task", "subprocess" instead of "activity").
 
-**NOTE**: Every element carries a name — `name` is `NOT NULL`. The name identifies the element for a human reader independently of its numeric id, which is why it is mandatory even for elements whose name is never drawn in the diagram (see Validation Rule 12). The placeholder `##!empty!##` is not a name. Per the BPMN 2.0 specification, `name` is optional and carries no uniqueness constraint; this model requires it (for readability) but, as of this change, no longer enforces uniqueness across the model, in line with the spec.
+**NOTE**: Every element except a text annotation carries a name. The name identifies the element for a human reader independently of its numeric id, which is why it is mandatory even for elements whose name is never drawn in the diagram (see Validation Rule 12). The placeholder `##!empty!##` is not a name. Per the BPMN 2.0 specification, `name` is optional and carries no uniqueness constraint; this model requires it (for readability) but does not enforce uniqueness across the model, in line with the spec.
+
+The obligation is not a column constraint but rule **ELM-002** on level `basic` in `rules/bpmn_element.md`. `basic` is part of every validation level, so the rule applies to every run, exactly as strictly as a `NOT NULL` would. Being a rule, it can make the one exception the model needs: a **text annotation gets no name**. BPMN 2.0 knows no name for a text annotation (`tTextAnnotation` derives from `tArtifact`); its content belongs in `text_annotation.text` (TAN-001), and at level `best_practice` rule TAN-002 asks for the name to stay empty. A column constraint applies before any rule and on every level, so it would make TAN-002 impossible to satisfy.
 
 ### Table: message_definition
 
@@ -515,7 +517,7 @@
     - This is a consequence of rule 9, not an independent requirement: containment determines which diagram an element is laid out in, and a connection can only be drawn between elements of the same diagram
     - The message flow is the exception that proves the rule — it is the only element type that may connect across container boundaries, and it belongs to the collaboration for exactly that reason
     - BPMN itself does allow an association to a message flow, but only as an artifact *of the collaboration*. This schema has no container assignment for artifacts other than a process, so that case cannot be modelled — annotate the sending or receiving element instead
-12. An element name and a diagram label are two different things. `bpmn_element.name` is mandatory for every element; whether that name is drawn in the diagram is decided per element type when exporting, not by leaving the name empty.
+12. An element name and a diagram label are two different things. `bpmn_element.name` is mandatory for every element except a text annotation (rule ELM-002); whether that name is drawn in the diagram is decided per element type when exporting, not by leaving the name empty.
     
     **Implementation Notes**:
     - Sequence flows are labelled where the name carries information — at the exits of a diverging gateway — and stay unlabelled elsewhere. Associations have no `name` attribute in BPMN at all, so their names never reach the diagram
