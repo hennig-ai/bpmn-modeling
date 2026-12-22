@@ -5,6 +5,11 @@ by bpmn.io and its five runtime dependencies. The exporter calls it to replace t
 coordinates produced by `scripts/bpmn_auto_layout.py`, because it routes edges around
 obstacles instead of straight through them.
 
+The library's own CLI (`dist/bpmn-auto-layout.js`) takes a single file. The exporter
+uses `scripts/node_layout_batch.mjs` instead, which imports `layoutProcess` from
+`dist/index.js` and lays out all files of one export in a single Node.js process. An
+update must keep that export, or the batch script has to follow it.
+
 ## Provenance
 
 | | |

@@ -99,6 +99,8 @@ When **Node.js >= 22.12** is on the PATH, the export instead uses [bpmn-auto-lay
 
 Use `--layout=node` to require the better layouter, or `--layout=python` to force the built-in one. See the skill's `SKILL.md` for details.
 
+Both layouters draw data objects and data stores together with their data associations. Routing those extra edges makes bpmn-auto-layout slower on models with many data objects: a process with dozens of them takes several seconds, while `--layout=python` stays at about a second.
+
 ## Visualization
 
 To show a model, `bpmn-md-to-xml` opens [demo.bpmn.io](https://demo.bpmn.io) in the browser and uploads the `.bpmn` file from disk. The XML does not pass through the agent's own output, so even large models appear within seconds. This needs the Claude in Chrome browser tools.

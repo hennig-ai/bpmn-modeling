@@ -10,7 +10,11 @@ ELEMENT_TYPE_MAPPING: dict[str, str] = {
     "business_rule_task": "businessRuleTask",
     "call_activity": "callActivity",
     "subprocess": "subProcess",
-    "data_object": "dataObject",
+    # A <bpmn:dataObject> has no diagram shape: bpmn.io draws only the
+    # dataObjectReference pointing to it, so a plain dataObject and every data
+    # association connected to it stayed invisible. The reference is what a modeller
+    # sees and what the data associations name as source or target.
+    "data_object": "dataObjectReference",
     "text_annotation": "textAnnotation",
     "data_store": "dataStoreReference",
     # data_input/data_output are standalone process elements in this schema.
